@@ -1,0 +1,122 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --bg-main: #0b1120;
+  --bg-sec: #111827;
+  --bg-card: #151e2e;
+  --bg-elevated: #182235;
+  --border-main: #263449;
+  --text-primary: #e5e7eb;
+  --text-secondary: #94a3b8;
+  --text-muted: #64748b;
+  --accent-cyan: #22c7d6;
+  --accent-sky: #38bdf8;
+  --color-success: #22c55e;
+  --color-warning: #eab308;
+  --color-error: #ef4444;
+}
+
+html,
+body {
+  background-color: var(--bg-main);
+  color: var(--text-primary);
+  font-family: var(--font-sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
+  overscroll-behavior: none;
+}
+
+/* ------- Slim dark scrollbars ------- */
+.scrollbar-thin::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.scrollbar-thin::-webkit-scrollbar-track {
+  background: transparent;
+}
+.scrollbar-thin::-webkit-scrollbar-thumb {
+  background: #263449;
+  border-radius: 4px;
+}
+.scrollbar-thin::-webkit-scrollbar-thumb:hover {
+  background: #334155;
+}
+.scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: #263449 transparent;
+}
+
+/* ------- Clean range input ------- */
+input[type="range"] {
+  appearance: none;
+  -webkit-appearance: none;
+  background: transparent;
+}
+input[type="range"]::-webkit-slider-runnable-track {
+  height: 4px;
+  border-radius: 2px;
+  background: #263449;
+}
+input[type="range"]::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  margin-top: -5px;
+  width: 14px;
+  height: 14px;
+  border-radius: 4px;
+  background: #22c7d6;
+  border: 1px solid #151e2e;
+  cursor: pointer;
+}
+input[type="range"]::-moz-range-track {
+  height: 4px;
+  border-radius: 2px;
+  background: #263449;
+}
+input[type="range"]::-moz-range-thumb {
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  background: #22c7d6;
+  border: 1px solid #151e2e;
+  cursor: pointer;
+}
+
+/* ------- React Flow dark enterprise overrides ------- */
+.react-flow {
+  background-color: #0b1120;
+}
+.react-flow__attribution {
+  display: none;
+}
+.react-flow__controls {
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+  border-radius: 6px;
+  overflow: hidden;
+  border: 1px solid #263449;
+}
+.react-flow__controls-button {
+  background: #151e2e;
+  border-bottom: 1px solid #263449;
+  fill: #94a3b8;
+  width: 26px;
+  height: 26px;
+}
+.react-flow__controls-button:hover {
+  background: #182235;
+  fill: #e5e7eb;
+}
+.react-flow__edge-text {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-size: 10px;
+}
+.react-flow__handle {
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.react-flow__node:hover .react-flow__handle {
+  opacity: 1;
+}
+.react-flow__selection {
+  background: rgba(34, 199, 214, 0.05);
+  border: 1px dashed rgba(34, 199, 214, 0.4);
+}
