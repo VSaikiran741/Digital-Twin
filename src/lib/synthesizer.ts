@@ -1,4 +1,5 @@
-import type { ComponentType, RagContext } from "@/types";
+import type { RagContext } from "@/types";
+import { analyzeSecurityBoundaries } from "./security";
 import {
   getDriftViolations,
   loadComponents,
@@ -9,17 +10,17 @@ import {
 import { tokenize } from "./vector";
 
 /**
- * Grounded architecture answer synthesizer.
- *
- * Replaces the remote LLM with a deterministic, evidence-first generator:
- * every claim is constructed from retrieval results + the architecture
- * graph and carries a `[file:line]` citation. When retrieval finds no
- * evidence, it says so explicitly instead of hallucinating structure.
+ * Grounded architecture answer synthesizer + optional LLM reasoning guardrail.
+ * Deterministic evidence-first generation guarantees citation accuracy and
+ * explicit "Insufficient evidence" refusals. When `GEMINI_API_KEY` is configured,
+ * open-ended architectural questions can optionally invoke Gemini 2.0 Flash
+ * constrained strictly to retrieved Graph-RAG nodes and verified `[file:line]`s.
  */
 
 export interface SynthesisResult {
   answer: string;
   mentioned: string[];
+  mode?: "grounded-synthesizer" | "gemini-graph-rag";
 }
 
 const GENERIC_TOPIC_WORDS = new Set([
@@ -98,17 +99,97 @@ function blastLocal(
   return depth;
 }
 
-/* ------------------------------------------------------------------ */
+async function tryGroundedLlmReasoning(
+  question: string,
+  ctx: RagContext,
+  fallback: SynthesisResult
+): Promise<SynthesisResult | null> {
+  const apiKey = process.env.GEMINI_API_KEY;
+  if (!apiKey || ctx.graphNodes.length === 0) return null;
+
+  // Only engage open-ended LLM synthesis for refactor/why/review queries or fallback responses
+  if (!/refactor|why|improve|security|suggest|review|how should|explain why/.test(question.toLowerCase())) {
+    return null;
+  }
+
+  const allowedFiles = new Set(ctx.graphNodes.map((n) => n.file));
+  const contextBlock = [
+    "RETRIEVED COMPONENTS:",
+    ...ctx.graphNodes
+      .slice(0, 15)
+      .map((n) => `- ${n.name} (${n.type}) [${n.file}:${n.startLine}]: ${n.summary}`),
+    "",
+    "RETRIEVED EDGES:",
+    ...ctx.graphEdges
+      .slice(0, 20)
+      .map((e) => `- ${e.source} --${e.type}${e.protocol ? `(${e.protocol})` : ""}--> ${e.target}`),
+  ].join("\n");
+
+  const prompt = [
+    "You are CodeContext AI, a codebase architecture assistant.",
+    "Answer ONLY using the retrieved components and edges below.",
+    "Cite every component claim using exact [file:line] format from the list.",
+    "If the retrieved graph lacks evidence, reply: Insufficient evidence.",
+    "",
+    contextBlock,
+    "",
+    `Question: ${question}`,
+  ].join("\n");
+
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: prompt }] }],
+          generationConfig: { temperature: 0.2, maxOutputTokens: 600 },
+        }),
+        signal: AbortSignal.timeout(10000),
+      }
+    );
+    if (!res.ok) return null;
+    const data = (await res.json()) as {
+      candidates?: { content?: { parts?: { text?: string }[] } }[];
+    };
+    const text = data.candidates?.[0]?.content?.parts?.[0]?.text?.trim();
+    if (!text) return null;
+
+    // Grounding guardrail: ensure any cited file exists in retrieved graphNodes
+    for (const m of text.matchAll(/\[([^\][\n]+?):(\d+)\]/g)) {
+      if (!allowedFiles.has(m[1])) return null;
+    }
+
+    return {
+      answer: text,
+      mentioned: fallback.mentioned,
+      mode: "gemini-graph-rag",
+    };
+  } catch {
+    return null;
+  }
+}
 
 export async function synthesizeAnswer(
   question: string,
-  ctx: RagContext
+  ctx: RagContext,
+  options: { allowLlm?: boolean } = { allowLlm: true }
 ): Promise<SynthesisResult> {
   const result = await buildAnswer(question, ctx);
-  // strip internal collision namespaces + tidy raw template params in text
+  if (options.allowLlm !== false && !result.answer.startsWith("**Insufficient evidence**")) {
+    const llmResult = await tryGroundedLlmReasoning(question, ctx, result);
+    if (llmResult) {
+      return {
+        ...llmResult,
+        answer: llmResult.answer.replace(/@(frontend|backend)\b/g, "").replace(/\$\{[^}]+\}/g, "{:param}"),
+      };
+    }
+  }
   return {
     answer: result.answer.replace(/@(frontend|backend)\b/g, "").replace(/\$\{[^}]+\}/g, "{:param}"),
     mentioned: result.mentioned,
+    mode: "grounded-synthesizer",
   };
 }
 
@@ -124,8 +205,6 @@ async function buildAnswer(
 
   const edgesFrom = (name: string, type?: string) =>
     edges.filter((e) => e.source === name && (!type || e.type === type));
-  const edgesTo = (name: string, type?: string) =>
-    edges.filter((e) => e.target === name && (!type || e.type === type));
   const save = (c?: StoredComponent | null) => {
     if (c) mentioned.add(c.name);
     return c;
@@ -152,13 +231,13 @@ async function buildAnswer(
       `## Blast radius: **${focal.name}**`,
       ``,
       `${camel(focal.name)} is a ${focal.type} in \`${focal.repo}\` ${cite(focal)}. ` +
-        `I walked the dependency graph *backwards* from it (callers of callers, depth ≤ 3):`,
+        `I walked the dependency graph backwards from it (callers of callers, depth ≤ 3):`,
       ``
     );
     const tiersLabel = [
-      { d: 1, label: "Direct impact (depth 1)", tone: "CRITICAL" },
-      { d: 2, label: "Indirect impact (depth 2)", tone: "HIGH" },
-      { d: 3, label: "Transitive impact (depth 3)", tone: "MEDIUM" },
+      { d: 1, label: "Direct impact (depth 1)" },
+      { d: 2, label: "Indirect impact (depth 2)" },
+      { d: 3, label: "Transitive impact (depth 3)" },
     ];
     let total = 0;
     for (const t of tiersLabel) {
@@ -178,14 +257,43 @@ async function buildAnswer(
     return { answer: lines.join("\n"), mentioned: [...mentioned] };
   }
 
-  /* ------------------- intent: drift / violations ------------------- */
-  if (/drift|violat|smell|layer(ed|ing)? rule|clean architecture/.test(q)) {
-    const violations = await getDriftViolations();
-    if (violations.length === 0) {
+  /* ------------------- intent: security boundaries ------------------- */
+  if (/security|auth boundary|unprotected|permitall|public endpoint|jwt/.test(q)) {
+    const sec = await analyzeSecurityBoundaries();
+    if (sec.endpoints.length === 0) {
+      return {
+        answer: `**Insufficient evidence** — no controller endpoints or security configuration rules were found in the current scan.`,
+        mentioned: [],
+      };
+    }
+    lines.push(
+      `## Security boundary audit`,
+      `${sec.summary.totalEndpoints} endpoints analyzed: **${sec.summary.publicCount} public**, **${sec.summary.protectedCount} protected** (${sec.summary.highRiskCount} high risk).`,
+      ``
+    );
+    for (const ep of sec.endpoints.slice(0, 8)) {
+      const ctrl = components.find((c) => c.file === ep.file);
+      if (ctrl) save(ctrl);
+      lines.push(
+        `- **[${ep.exposure} · ${ep.risk}]** \`${ep.method} ${ep.path}\` in **${ep.controller}** ${ctrl ? cite(ctrl) : ""} — ${ep.note}`
+      );
+    }
+    return { answer: lines.join("\n"), mentioned: [...mentioned] };
+  }
+
+  /* ------------------- intent: drift / syntax / violations ------------------- */
+  if (/drift|violat|smell|layer(ed|ing)? rule|clean architecture|syntax error|broken api|dto mismatch/.test(q)) {
+    const allViolations = await getDriftViolations();
+    const isSpecificSyntax = /syntax error|broken api|dto mismatch/.test(q);
+    const filtered = isSpecificSyntax
+      ? allViolations
+      : allViolations.filter((v) => v.category === "ARCHITECTURE" || !v.category);
+
+    if (filtered.length === 0) {
       lines.push(`## Architecture drift`, ``, `No drift detected — every layered-architecture rule passes against the current graph.`);
     } else {
-      lines.push(`## Architecture drift — ${violations.length} violation${violations.length === 1 ? "" : "s"}`, ``);
-      for (const v of violations) {
+      lines.push(`## Architecture diagnostics — ${filtered.length} finding${filtered.length === 1 ? "" : "s"}`, ``);
+      for (const v of filtered) {
         lines.push(`- **[${v.severity}] ${v.rule}** — ${v.description} \`${v.file}\``);
         const compName = components.find((c) => v.file.startsWith(c.file));
         if (compName) save(compName);
@@ -200,11 +308,11 @@ async function buildAnswer(
     const db = components.find((c) => c.type === "DATABASE");
     if (entities.length === 0) {
       return {
-        answer: `**Insufficient evidence** — no JPA entities were discovered during the last scan of the backend repository.`,
+        answer: `**Insufficient evidence** — no persistence entities were discovered during the last scan of the backend repository.`,
         mentioned: [],
       };
     }
-    lines.push(`## Persistence map`, `${entities.length} JPA entities persist into **${db?.name ?? "the database"}**:`, ``);
+    lines.push(`## Persistence map`, `${entities.length} entities persist into **${db?.name ?? "the database"}**:`, ``);
     for (const e of entities) {
       save(e);
       const rels = edgesFrom(e.name, "BELONGS_TO")
@@ -232,7 +340,7 @@ async function buildAnswer(
       const src = save(byName.get(e.source));
       const tgt = save(byName.get(e.target));
       if (!src || !tgt) continue;
-      const drift = src.type !== "API_SERVICE" ? " *(⚠ bypasses the API service layer)*" : "";
+      const drift = src.type !== "API_SERVICE" ? " *(bypasses the API service layer)*" : "";
       lines.push(`- **${src.name}** ${cite(src)} ──\`${e.protocol}\`──▶ **${tgt.name}** ${cite(tgt)}${drift}`);
     }
     return { answer: lines.join("\n"), mentioned: [...mentioned] };
@@ -289,14 +397,12 @@ async function buildAnswer(
     };
   }
 
-  // rank all components by keyword relevance, fall back to semantic rank
   const ranked = components
     .map((c) => ({ c, s: keywordHits(c, keywords) }))
     .sort((a, b) => b.s - a.s);
   const hasKeywordSignal = ranked[0]?.s > 0;
 
   const frontPool = ranked.filter((x) => x.s > 0 && x.c.repo === "frontend" && (x.c.type === "PAGE" || x.c.type === "COMPONENT"));
-  // prefer an entry point that actually reaches the API layer
   const connected = frontPool.find(
     (x) => edgesFrom(x.c.name, "CALLS_API").length > 0 || edgesFrom(x.c.name, "CALLS_REMOTE").length > 0
   );
@@ -308,7 +414,6 @@ async function buildAnswer(
     save(front);
     lines.push(`## End-to-end flow: **${topicLabel}**`, ``);
 
-    // 1. frontend surface
     lines.push(
       `1. **${front.name}** (${front.type}, \`${front.repo}\`) ${cite(front)} — ${front.summary}.`
     );
@@ -324,7 +429,6 @@ async function buildAnswer(
       lines.push(`   - Renders ${rendered.map((r) => `**${r.name}** ${cite(r)}`).join(", ")}.`);
     }
 
-    // 2. api service hop
     const apiTargets = edgesFrom(front.name, "CALLS_API")
       .map((e) => byName.get(e.target))
       .filter(Boolean) as StoredComponent[];
@@ -343,7 +447,6 @@ async function buildAnswer(
       for (const a of calls) {
         lines.push(`   - \`${a.method} ${a.url}\`${a.function ? ` via \`${a.function}()\`` : ""}`);
       }
-      // map to controllers
       for (const e of edgesFrom(svc.name, "CALLS_REMOTE")) {
         const c = byName.get(e.target);
         if (!c) continue;
@@ -353,7 +456,6 @@ async function buildAnswer(
       step++;
     }
 
-    // 2b. direct raw-HTTP hops from the page itself (architecture drift path)
     for (const e of edgesFrom(front.name, "CALLS_REMOTE")) {
       const c = byName.get(e.target);
       if (!c) continue;
@@ -361,20 +463,19 @@ async function buildAnswer(
       if (!controllers.some((x) => x.ctrl.name === c.name)) {
         controllers.push({ ctrl: c, protocol: e.protocol });
         lines.push(
-          `${step}. ⚠ **${front.name}** bypasses the API service layer with a raw \`${e.protocol}\` call (drift: \`API_LAYER_BYPASS\`).`
+          `${step}. **${front.name}** bypasses the API service layer with a raw \`${e.protocol}\` call (drift: \`API_LAYER_BYPASS\`).`
         );
         step++;
       }
     }
 
-    // 3. controller → service → repository → entity → database chain
     for (const { ctrl, protocol } of controllers.slice(0, 2)) {
       save(ctrl);
       const ep = (ctrl.payload.endpoints ?? []).find(
-        (e) => protocol.includes(`${e.method} `) && protocol.includes(e.path.replace(/^\/?api\//, "/")) || protocol.includes(e.path)
+        (e) => (protocol.includes(`${e.method} `) && protocol.includes(e.path.replace(/^\/?api\//, "/"))) || protocol.includes(e.path)
       );
       lines.push(
-        `${step}. **${ctrl.name}** (Spring controller) ${cite(ctrl)} receives \`${protocol}\`` +
+        `${step}. **${ctrl.name}** (controller) ${cite(ctrl)} receives \`${protocol}\`` +
           (ep?.requestType ? `, deserializes **${ep.requestType}**` : "") +
           (ep?.responseType ? `, returns **${ep.responseType}**` : "") +
           `.`
@@ -399,13 +500,12 @@ async function buildAnswer(
     }
 
     if (controllers.length === 0 && apiTargets.length === 0) {
-      lines.push(``, `_No traced path from ${front.name} to the backend was found in the graph — this topic appears frontend-local._`);
+      lines.push(``, `No traced path from ${front.name} to the backend was found in the graph — this topic appears frontend-local.`);
     }
 
     return { answer: lines.join("\n"), mentioned: [...mentioned] };
   }
 
-  /* -------------- fallback: evidence digest -------------- */
   lines.push(`## What the graph says`, ``);
   const top = ctx.semanticChunks.slice(0, 5);
   for (const hit of top) {

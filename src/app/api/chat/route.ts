@@ -23,7 +23,7 @@ export async function POST(req: NextRequest) {
     // 1. dual retrieval (semantic + structural)
     const ctx = await retrieve(question);
     // 2. grounded answer generation
-    const { answer, mentioned } = await synthesizeAnswer(question, ctx);
+    const { answer, mentioned, mode } = await synthesizeAnswer(question, ctx);
     // 3. confidence scoring
     const confidence = scoreConfidence(
       ctx.semanticChunks,
@@ -52,6 +52,7 @@ export async function POST(req: NextRequest) {
       citations,
       confidence: confidence.score,
       confidenceLabel: confidence.label,
+      mode,
       subgraph: {
         nodes: sub.nodes.map((n) => n.id),
         edges: sub.edges.map((e) => `${e.source}->${e.target}`),

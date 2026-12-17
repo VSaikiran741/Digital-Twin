@@ -2,73 +2,253 @@
   {
     "id": "dev-01",
     "split": "dev",
+    "difficulty": "multi-hop",
     "question": "How does login work from the frontend to the database?",
     "expected_components": ["Login", "agent", "UsersApi", "UserService", "UserRepository", "User"]
   },
   {
     "id": "dev-02",
     "split": "dev",
+    "difficulty": "multi-hop",
     "question": "Which pages call the article API?",
     "expected_components": ["Article", "Editor", "Home", "agent"]
   },
   {
     "id": "dev-03",
     "split": "dev",
+    "difficulty": "impact",
     "question": "What breaks if UserApi changes?",
     "expected_components": ["agent", "Settings", "Header", "App"]
   },
   {
     "id": "dev-04",
     "split": "dev",
+    "difficulty": "multi-hop",
     "question": "Show all frontend-to-backend connections",
     "expected_components": ["agent", "UsersApi", "ArticlesApi", "CommentsApi", "ProfileApi", "TagsApi"]
   },
   {
     "id": "dev-05",
     "split": "dev",
+    "difficulty": "single-hop",
     "question": "What entities and tables exist in the backend?",
     "expected_components": ["User", "Article", "Comment", "Follow", "Tag"]
   },
   {
     "id": "dev-06",
     "split": "dev",
+    "difficulty": "multi-hop",
     "question": "How are comments created and persisted?",
     "expected_components": ["CommentInput", "agent", "CommentsApi", "CommentRepository", "Comment"]
   },
   {
     "id": "dev-07",
     "split": "dev",
+    "difficulty": "multi-hop",
     "question": "How does article favoriting flow through the backend?",
     "expected_components": ["ArticlesApi", "ArticleService", "FavoriteService", "ArticleRepository", "Article"]
   },
   {
     "id": "dev-08",
     "split": "dev",
+    "difficulty": "multi-hop",
     "question": "How does the follow/unfollow profile flow work?",
     "expected_components": ["Profile", "ProfileApi", "ProfileService", "FollowRepository", "Follow"]
   },
   {
+    "id": "dev-09",
+    "split": "dev",
+    "difficulty": "multi-hop",
+    "question": "How does user registration connect frontend forms to backend DTOs and database persistence?",
+    "expected_components": ["Register", "agent", "UsersApi", "RegisterRequest", "UserService", "UserRepository", "User"]
+  },
+  {
+    "id": "dev-10",
+    "split": "dev",
+    "difficulty": "multi-hop",
+    "question": "How are new articles created and published from the Editor page to PostgreSQL?",
+    "expected_components": ["Editor", "agent", "ArticlesApi", "NewArticleRequest", "ArticleService", "ArticleRepository", "Article"]
+  },
+  {
+    "id": "dev-11",
+    "split": "dev",
+    "difficulty": "single-hop",
+    "question": "Which DTO classes carry request payloads for UsersApi and ArticlesApi?",
+    "expected_components": ["LoginRequest", "RegisterRequest", "UpdateUserRequest", "NewArticleRequest", "UpdateArticleRequest"]
+  },
+  {
+    "id": "dev-12",
+    "split": "dev",
+    "difficulty": "single-hop",
+    "question": "Which Redux store slices manage frontend state across the application?",
+    "expected_components": ["store", "auth", "common", "home", "article", "articleList", "editor", "profile", "settings"]
+  },
+  {
+    "id": "dev-13",
+    "split": "dev",
+    "difficulty": "impact",
+    "question": "What components break if CommentRepository is refactored?",
+    "expected_components": ["CommentsApi", "CommentInput", "CommentContainer", "agent"]
+  },
+  {
+    "id": "dev-14",
+    "split": "dev",
+    "difficulty": "impact",
+    "question": "What depends on ArticleService across the backend and frontend?",
+    "expected_components": ["ArticlesApi", "FavoriteService", "agent", "Home", "Editor", "Article"]
+  },
+  {
+    "id": "dev-15",
+    "split": "dev",
+    "difficulty": "governance",
+    "question": "Which backend service classes exhibit a circular dependency?",
+    "expected_components": ["ArticleService", "FavoriteService"]
+  },
+  {
+    "id": "dev-16",
+    "split": "dev",
+    "difficulty": "governance",
+    "question": "Which frontend component bypasses the agent API service layer?",
+    "expected_components": ["Settings", "agent"]
+  },
+  {
+    "id": "dev-17",
+    "split": "dev",
+    "difficulty": "governance",
+    "question": "Which endpoints are permitted without authentication in SecurityConfig?",
+    "expected_components": ["SecurityConfig", "UsersApi", "TagsApi", "ArticlesApi", "ProfileApi"]
+  },
+  {
+    "id": "dev-18",
+    "split": "dev",
+    "difficulty": "multi-hop",
+    "question": "How does JWT authentication validate protected user requests in the backend?",
+    "expected_components": ["SecurityConfig", "JwtService", "UserApi", "UserService", "User"]
+  },
+  {
+    "id": "dev-19",
+    "split": "dev",
+    "difficulty": "single-hop",
+    "question": "Which UI child components render inside the Article detail page?",
+    "expected_components": ["Article", "ArticleMeta", "ArticleActions", "CommentContainer", "CommentList", "CommentInput", "DeleteButton"]
+  },
+  {
+    "id": "dev-20",
+    "split": "dev",
+    "difficulty": "single-hop",
+    "question": "Which child UI components render inside the Home page feed?",
+    "expected_components": ["Home", "Banner", "MainView", "Tags", "ArticleList", "ArticlePreview", "ListPagination"]
+  },
+  {
+    "id": "dev-21",
+    "split": "dev",
+    "difficulty": "impact",
+    "question": "What components are affected if the User entity table changes?",
+    "expected_components": ["UserRepository", "UserService", "UserApi", "UsersApi", "ProfileService"]
+  },
+  {
+    "id": "dev-22",
+    "split": "dev",
+    "difficulty": "multi-hop",
+    "question": "How does viewing another user's favorited articles reach backend persistence?",
+    "expected_components": ["ProfileFavorites", "agent", "ArticlesApi", "ArticleService", "ArticleRepository"]
+  },
+  {
+    "id": "dev-23",
+    "split": "dev",
+    "difficulty": "single-hop",
+    "question": "Which repositories persist entities to the backend database?",
+    "expected_components": ["UserRepository", "ArticleRepository", "CommentRepository", "FollowRepository", "TagRepository"]
+  },
+  {
+    "id": "dev-24",
+    "split": "dev",
+    "difficulty": "impact",
+    "question": "What breaks if TagsApi changes its REST path?",
+    "expected_components": ["agent", "Tags", "Home"]
+  },
+  {
     "id": "heldout-01",
     "split": "heldout",
+    "difficulty": "multi-hop",
     "question": "Where is the tags list fetched and how does it reach the database?",
     "expected_components": ["Tags", "agent", "TagsApi", "TagService", "TagRepository", "Tag"]
   },
   {
     "id": "heldout-02",
     "split": "heldout",
+    "difficulty": "impact",
     "question": "What breaks if ArticlesApi changes?",
     "expected_components": ["agent", "Article", "Home", "Editor"]
   },
   {
     "id": "heldout-03",
     "split": "heldout",
+    "difficulty": "governance",
     "question": "Which components violate the layered backend architecture?",
     "expected_components": ["UserApi", "CommentsApi", "UserRepository", "CommentRepository"]
   },
   {
     "id": "heldout-04",
     "split": "heldout",
+    "difficulty": "multi-hop",
     "question": "How does the settings page update the current user?",
     "expected_components": ["Settings", "UserApi", "JwtService", "UserRepository", "User"]
+  },
+  {
+    "id": "heldout-05",
+    "split": "heldout",
+    "difficulty": "impact",
+    "question": "Which upstream components are affected if ProfileApi changes?",
+    "expected_components": ["agent", "Profile", "ProfileFavorites"]
+  },
+  {
+    "id": "heldout-06",
+    "split": "heldout",
+    "difficulty": "impact",
+    "question": "What breaks if JwtService token signing is altered?",
+    "expected_components": ["UsersApi", "UserApi", "UserService", "SecurityConfig"]
+  },
+  {
+    "id": "heldout-07",
+    "split": "heldout",
+    "difficulty": "multi-hop",
+    "question": "How does deleting an article flow from the Article page to PostgreSQL?",
+    "expected_components": ["ArticleActions", "agent", "ArticlesApi", "ArticleService", "ArticleRepository", "Article"]
+  },
+  {
+    "id": "heldout-08",
+    "split": "heldout",
+    "difficulty": "single-hop",
+    "question": "Which frontend reducer stores article editor draft state and validation errors?",
+    "expected_components": ["editor", "Editor", "ListErrors"]
+  },
+  {
+    "id": "heldout-09",
+    "split": "heldout",
+    "difficulty": "multi-hop",
+    "question": "How does submitting the Login form validate user credentials and store auth tokens?",
+    "expected_components": ["Login", "auth", "agent", "UsersApi", "JwtService", "UserRepository"]
+  },
+  {
+    "id": "heldout-10",
+    "split": "heldout",
+    "difficulty": "impact",
+    "question": "What components depend on the Follow entity and FollowRepository?",
+    "expected_components": ["ProfileService", "ProfileApi", "agent", "Profile"]
+  },
+  {
+    "id": "heldout-11",
+    "split": "heldout",
+    "difficulty": "governance",
+    "question": "Which REST controller methods handle comment creation and deletion?",
+    "expected_components": ["CommentsApi", "CommentDto", "NewCommentRequest", "CommentRepository"]
+  },
+  {
+    "id": "heldout-12",
+    "split": "heldout",
+    "difficulty": "single-hop",
+    "question": "Which main router and middleware components initialize the React frontend?",
+    "expected_components": ["index", "App", "store", "middleware"]
   }
 ]

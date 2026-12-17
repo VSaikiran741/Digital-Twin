@@ -3,47 +3,52 @@
 @tailwind utilities;
 
 :root {
-  --bg-main: #0b1120;
-  --bg-sec: #111827;
-  --bg-card: #151e2e;
-  --bg-elevated: #182235;
-  --border-main: #263449;
-  --text-primary: #e5e7eb;
-  --text-secondary: #94a3b8;
-  --text-muted: #64748b;
-  --accent-cyan: #22c7d6;
-  --accent-sky: #38bdf8;
-  --color-success: #22c55e;
+  --font-sans: "Inter", "Segoe UI", system-ui, -apple-system, BlinkMacSystemFont, "Roboto", sans-serif;
+  --font-mono: "JetBrains Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  --bg-deep: #0b0b0c;
+  --bg-main: #0f1012;
+  --bg-panel: #111214;
+  --bg-card: #161719;
+  --bg-raised: #1d1f22;
+  --border-hairline: rgba(255, 255, 255, 0.08);
+  --text-primary: #ededed;
+  --text-secondary: #a1a1aa;
+  --text-muted: #71717a;
+  --accent: #10b981;
+  --accent-bright: #34d399;
+  --color-positive: #10b981;
   --color-warning: #eab308;
-  --color-error: #ef4444;
+  --color-negative: #ef4444;
+  --ease-ui: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 html,
 body {
-  background-color: var(--bg-main);
+  background-color: var(--bg-deep);
   color: var(--text-primary);
-  font-family: var(--font-sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif);
+  font-family: var(--font-sans, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif);
   overscroll-behavior: none;
+  font-feature-settings: "cv02", "cv03", "cv04", "cv11";
 }
 
-/* ------- Slim dark scrollbars ------- */
+/* ------- Slim graphite scrollbars ------- */
 .scrollbar-thin::-webkit-scrollbar {
-  width: 6px;
-  height: 6px;
+  width: 5px;
+  height: 5px;
 }
 .scrollbar-thin::-webkit-scrollbar-track {
   background: transparent;
 }
 .scrollbar-thin::-webkit-scrollbar-thumb {
-  background: #263449;
-  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.12);
+  border-radius: 3px;
 }
 .scrollbar-thin::-webkit-scrollbar-thumb:hover {
-  background: #334155;
+  background: rgba(255, 255, 255, 0.22);
 }
 .scrollbar-thin {
   scrollbar-width: thin;
-  scrollbar-color: #263449 transparent;
+  scrollbar-color: rgba(255, 255, 255, 0.12) transparent;
 }
 
 /* ------- Clean range input ------- */
@@ -53,70 +58,53 @@ input[type="range"] {
   background: transparent;
 }
 input[type="range"]::-webkit-slider-runnable-track {
-  height: 4px;
+  height: 3px;
   border-radius: 2px;
-  background: #263449;
+  background: rgba(16, 185, 129, 0.32);
 }
 input[type="range"]::-webkit-slider-thumb {
   -webkit-appearance: none;
-  margin-top: -5px;
-  width: 14px;
-  height: 14px;
-  border-radius: 4px;
-  background: #22c7d6;
-  border: 1px solid #151e2e;
+  margin-top: -4.5px;
+  width: 12px;
+  height: 12px;
+  border-radius: 9999px;
+  background: #34d399;
+  border: 2px solid #0b0b0c;
   cursor: pointer;
 }
 input[type="range"]::-moz-range-track {
-  height: 4px;
+  height: 3px;
   border-radius: 2px;
-  background: #263449;
+  background: rgba(16, 185, 129, 0.32);
 }
 input[type="range"]::-moz-range-thumb {
   width: 12px;
   height: 12px;
-  border-radius: 4px;
-  background: #22c7d6;
-  border: 1px solid #151e2e;
+  border-radius: 9999px;
+  background: #34d399;
+  border: 2px solid #0b0b0c;
   cursor: pointer;
 }
 
-/* ------- React Flow dark enterprise overrides ------- */
+/* ------- React Flow neutral graphite instrument overrides ------- */
 .react-flow {
-  background-color: #0b1120;
+  background-color: #0b0b0c;
 }
 .react-flow__attribution {
   display: none;
 }
-.react-flow__controls {
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
-  border-radius: 6px;
-  overflow: hidden;
-  border: 1px solid #263449;
-}
-.react-flow__controls-button {
-  background: #151e2e;
-  border-bottom: 1px solid #263449;
-  fill: #94a3b8;
-  width: 26px;
-  height: 26px;
-}
-.react-flow__controls-button:hover {
-  background: #182235;
-  fill: #e5e7eb;
-}
 .react-flow__edge-text {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+  font-family: var(--font-mono, ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace);
   font-size: 10px;
 }
 .react-flow__handle {
   opacity: 0;
-  transition: opacity 0.15s;
+  transition: opacity 120ms var(--ease-ui);
 }
 .react-flow__node:hover .react-flow__handle {
   opacity: 1;
 }
 .react-flow__selection {
-  background: rgba(34, 199, 214, 0.05);
-  border: 1px dashed rgba(34, 199, 214, 0.4);
+  background: rgba(16, 185, 129, 0.06);
+  border: 1px dashed rgba(16, 185, 129, 0.45);
 }

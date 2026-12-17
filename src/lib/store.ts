@@ -1,26 +1,42 @@
 import { sql } from "drizzle-orm";
 import { db } from "@/db";
 import { components as componentsTable, edges as edgesTable, scanRuns } from "@/db/schema";
+import { evaluateDiagnostics } from "./diagnostics";
+import { computeDenseVector } from "./vector";
 import type {
+  BlastImpactItem,
   BlastRadiusResult,
   Component,
+  ComponentType,
   DriftViolation,
   GraphEdge,
   GraphEdgeDef,
   GraphNode,
-  ComponentType,
+  SyntaxDiagnostic,
 } from "@/types";
 
 /* ------------------------------------------------------------------ */
-/* Schema bootstrap (idempotent — keeps the platform self-healing)     */
+/* Schema bootstrap (idempotent — self-healing Postgres + pgvector)    */
 /* ------------------------------------------------------------------ */
 
 let schemaReady = false;
 let useMemoryStore = false;
+let pgVectorReady = false;
 
 const memComponents: StoredComponent[] = [];
 const memEdges: StoredEdge[] = [];
-const memScanRuns: { finishedAt: Date; componentCount: number; edgeCount: number; durationMs: number; changedFiles: string[] }[] = [];
+const memScanRuns: {
+  finishedAt: Date;
+  componentCount: number;
+  edgeCount: number;
+  durationMs: number;
+  changedFiles: string[];
+}[] = [];
+
+export function getStorageMode(): "postgres" | "postgres+pgvector" | "memory" {
+  if (useMemoryStore) return "memory";
+  return pgVectorReady ? "postgres+pgvector" : "postgres";
+}
 
 export async function ensureSchema(): Promise<void> {
   if (schemaReady) return;
@@ -61,11 +77,63 @@ export async function ensureSchema(): Promise<void> {
         changed_files JSONB NOT NULL DEFAULT '[]'::jsonb
       );
     `);
-  } catch (err) {
+
+    try {
+      await db.execute(sql`CREATE EXTENSION IF NOT EXISTS vector;`);
+      await db.execute(sql`
+        CREATE TABLE IF NOT EXISTS cc_embeddings (
+          component_name TEXT PRIMARY KEY,
+          embedding vector(128) NOT NULL,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        );
+      `);
+      pgVectorReady = true;
+    } catch {
+      pgVectorReady = false;
+    }
+  } catch {
     console.warn("PostgreSQL not accessible, switching store to in-memory mode.");
     useMemoryStore = true;
   }
   schemaReady = true;
+}
+
+function buildPayload(c: Component, nullTableName = false): StoredComponent["payload"] {
+  return {
+    endpoints: c.endpoints ?? [],
+    apiCalls: c.apiCalls ?? [],
+    injects: c.injects ?? [],
+    imports: c.imports ?? [],
+    stateUsage: c.stateUsage ?? [],
+    tableName: nullTableName ? ((c.tableName ?? null) as unknown as undefined) : c.tableName ?? undefined,
+    children: c.children ?? [],
+    references: c.references ?? [],
+    fields: c.fields ?? [],
+    payloadKeys: c.payloadKeys ?? [],
+    syntaxDiagnostics: c.syntaxDiagnostics ?? [],
+    logicWarnings: c.logicWarnings ?? [],
+    securityAnnotations: c.securityAnnotations ?? [],
+  };
+}
+
+function dedupeGraphRecords(components: Component[], edgeDefs: GraphEdgeDef[]) {
+  const seenNames = new Set<string>();
+  const uniqueComponents: Component[] = [];
+  for (const c of components) {
+    if (!c.name || seenNames.has(c.name)) continue;
+    seenNames.add(c.name);
+    uniqueComponents.push(c);
+  }
+
+  const seenEdges = new Set<string>();
+  const uniqueEdges: GraphEdgeDef[] = [];
+  for (const e of edgeDefs) {
+    const key = `${e.source}|${e.type}|${e.target}|${e.protocol}`;
+    if (seenEdges.has(key)) continue;
+    seenEdges.add(key);
+    uniqueEdges.push(e);
+  }
+  return { uniqueComponents, uniqueEdges };
 }
 
 /* ------------------------------------------------------------------ */
@@ -79,13 +147,13 @@ export async function persistGraph(
   changedFiles: string[] = []
 ): Promise<void> {
   await ensureSchema();
+  const { uniqueComponents, uniqueEdges } = dedupeGraphRecords(components, edgeDefs);
+
   if (useMemoryStore) {
     memComponents.length = 0;
     memEdges.length = 0;
-    const seenNames = new Set<string>();
-    for (const c of components) {
-      if (!c.name || seenNames.has(c.name)) continue;
-      seenNames.add(c.name);
+    const now = new Date();
+    for (const c of uniqueComponents) {
       memComponents.push({
         name: c.name,
         type: c.type,
@@ -94,36 +162,23 @@ export async function persistGraph(
         startLine: c.startLine,
         endLine: c.endLine,
         summary: c.summary ?? "",
-        payload: {
-          endpoints: c.endpoints ?? [],
-          apiCalls: c.apiCalls ?? [],
-          injects: c.injects ?? [],
-          imports: c.imports ?? [],
-          stateUsage: c.stateUsage ?? [],
-          tableName: c.tableName ?? undefined,
-          children: c.children ?? [],
-          references: c.references ?? [],
-        },
-        firstSeen: new Date(),
+        payload: buildPayload(c, false),
+        firstSeen: now,
       });
     }
-    const seenEdges = new Set<string>();
-    for (const e of edgeDefs) {
-      const key = `${e.source}|${e.type}|${e.target}|${e.protocol}`;
-      if (seenEdges.has(key)) continue;
-      seenEdges.add(key);
+    for (const e of uniqueEdges) {
       memEdges.push({
         source: e.source,
         target: e.target,
         type: e.type,
         protocol: e.protocol,
-        firstSeen: new Date(),
+        firstSeen: now,
       });
     }
     memScanRuns.push({
-      finishedAt: new Date(),
-      componentCount: seenNames.size,
-      edgeCount: seenEdges.size,
+      finishedAt: now,
+      componentCount: uniqueComponents.length,
+      edgeCount: uniqueEdges.length,
       durationMs,
       changedFiles,
     });
@@ -134,51 +189,55 @@ export async function persistGraph(
     await db.delete(edgesTable);
     await db.delete(componentsTable);
 
-    const seenNames = new Set<string>();
-    for (const c of components) {
-      if (!c.name || seenNames.has(c.name)) continue;
-      seenNames.add(c.name);
-      await db.insert(componentsTable).values({
-        name: c.name,
-        type: c.type,
-        repo: c.repo,
-        file: c.file,
-        startLine: c.startLine,
-        endLine: c.endLine,
-        summary: c.summary ?? "",
-        payload: {
-          endpoints: c.endpoints ?? [],
-          apiCalls: c.apiCalls ?? [],
-          injects: c.injects ?? [],
-          imports: c.imports ?? [],
-          stateUsage: c.stateUsage ?? [],
-          tableName: c.tableName ?? null,
-          children: c.children ?? [],
-          references: c.references ?? [],
-        } as Record<string, unknown>,
-      });
+    const BATCH = 100;
+    for (let i = 0; i < uniqueComponents.length; i += BATCH) {
+      await db.insert(componentsTable).values(
+        uniqueComponents.slice(i, i + BATCH).map((c) => ({
+          name: c.name,
+          type: c.type,
+          repo: c.repo,
+          file: c.file,
+          startLine: c.startLine,
+          endLine: c.endLine,
+          summary: c.summary ?? "",
+          payload: buildPayload(c, true) as Record<string, unknown>,
+        }))
+      );
     }
 
-    const seenEdges = new Set<string>();
-    for (const e of edgeDefs) {
-      const key = `${e.source}|${e.type}|${e.target}|${e.protocol}`;
-      if (seenEdges.has(key)) continue;
-      seenEdges.add(key);
-      await db.insert(edgesTable).values({
-        source: e.source,
-        target: e.target,
-        type: e.type,
-        protocol: e.protocol,
-      });
+    for (let i = 0; i < uniqueEdges.length; i += BATCH) {
+      await db.insert(edgesTable).values(
+        uniqueEdges.slice(i, i + BATCH).map((e) => ({
+          source: e.source,
+          target: e.target,
+          type: e.type,
+          protocol: e.protocol,
+        }))
+      );
+    }
+
+    if (pgVectorReady) {
+      try {
+        await db.execute(sql`DELETE FROM cc_embeddings;`);
+        for (const c of uniqueComponents) {
+          const doc = `${c.name} ${c.name} ${c.type} ${c.file} ${c.summary ?? ""}`;
+          const vecLiteral = `[${computeDenseVector(doc).join(",")}]`;
+          await db.execute(
+            sql`INSERT INTO cc_embeddings (component_name, embedding) VALUES (${c.name}, ${vecLiteral}::vector) ON CONFLICT (component_name) DO UPDATE SET embedding = EXCLUDED.embedding, updated_at = now();`
+          );
+        }
+      } catch {
+        pgVectorReady = false;
+      }
     }
 
     await db.insert(scanRuns).values({
-      componentCount: seenNames.size,
-      edgeCount: seenEdges.size,
+      componentCount: uniqueComponents.length,
+      edgeCount: uniqueEdges.length,
       durationMs,
       changedFiles,
     });
-  } catch (err) {
+  } catch {
     console.warn("PostgreSQL operation failed, using in-memory store.");
     useMemoryStore = true;
     return persistGraph(components, edgeDefs, durationMs, changedFiles);
@@ -199,13 +258,18 @@ export interface StoredComponent {
   summary: string;
   payload: {
     endpoints?: { method: string; path: string; requestType?: string; responseType?: string; handler?: string }[];
-    apiCalls?: { method: string; url: string; function?: string }[];
+    apiCalls?: { method: string; url: string; function?: string; payloadKeys?: string[] }[];
     injects?: string[];
     imports?: string[];
     stateUsage?: string[];
     tableName?: string;
     children?: string[];
     references?: string[];
+    fields?: string[];
+    payloadKeys?: string[];
+    syntaxDiagnostics?: SyntaxDiagnostic[];
+    logicWarnings?: { line: number; rule: string; message: string }[];
+    securityAnnotations?: string[];
     [k: string]: unknown;
   };
   firstSeen: Date;
@@ -321,6 +385,8 @@ export function toGraphNodes(comps: StoredComponent[]): GraphNode[] {
       apiCalls: c.payload.apiCalls,
       tableName: c.payload.tableName,
       firstSeen: c.firstSeen.toISOString(),
+      diagnosticCount:
+        (c.payload.syntaxDiagnostics?.length ?? 0) + (c.payload.logicWarnings?.length ?? 0),
     },
   }));
 }
@@ -346,41 +412,141 @@ export async function getFullGraph(): Promise<{ nodes: GraphNode[]; edges: Graph
 }
 
 /* ------------------------------------------------------------------ */
-/* Blast radius (reverse BFS over the dependency graph)                */
+/* Weighted Blast Radius & What-If Simulator (Reverse BFS)             */
 /* ------------------------------------------------------------------ */
 
-export async function getBlastRadius(componentName: string, maxDepth = 3): Promise<BlastRadiusResult> {
-  const eds = await loadEdges();
-  const inbound = new Map<string, string[]>();
+const EDGE_RISK_WEIGHT: Record<string, number> = {
+  CALLS_REMOTE: 1.0,
+  PERSISTS_TO: 0.95,
+  INJECTS: 0.85,
+  MAPS_TO: 0.85,
+  CALLS_API: 0.75,
+  WRITES_STATE: 0.7,
+  RENDERS: 0.6,
+  BELONGS_TO: 0.6,
+  READS_STATE: 0.5,
+  USES: 0.4,
+};
+
+export function computeBlastRadiusFromGraph(
+  comps: StoredComponent[],
+  eds: StoredEdge[],
+  componentName: string,
+  maxDepth = 3,
+  action: "modify" | "rename_endpoint" | "remove" = "modify"
+): BlastRadiusResult {
+  const compMap = new Map(comps.map((c) => [c.name, c]));
+  const inbound = new Map<string, StoredEdge[]>();
   for (const e of eds) {
     if (!inbound.has(e.target)) inbound.set(e.target, []);
-    inbound.get(e.target)!.push(e.source);
+    inbound.get(e.target)!.push(e);
   }
-  const depthOf = new Map<string, number>();
+
+  const visited = new Map<string, { depth: number; weight: number; edgeType: string }>();
   const queue: string[] = [componentName];
-  depthOf.set(componentName, 0);
+  visited.set(componentName, { depth: 0, weight: 1, edgeType: "ROOT" });
+
   while (queue.length > 0) {
     const cur = queue.shift()!;
-    const d = depthOf.get(cur)!;
-    if (d >= maxDepth) continue;
-    for (const src of inbound.get(cur) ?? []) {
-      if (!depthOf.has(src)) {
-        depthOf.set(src, d + 1);
-        queue.push(src);
+    const info = visited.get(cur)!;
+    if (info.depth >= maxDepth) continue;
+    for (const edge of inbound.get(cur) ?? []) {
+      const edgeWeight = EDGE_RISK_WEIGHT[edge.type] ?? 0.5;
+      const decayedWeight = Math.round(edgeWeight * Math.pow(0.72, info.depth) * 100) / 100;
+      const prev = visited.get(edge.source);
+      if (!prev) {
+        visited.set(edge.source, {
+          depth: info.depth + 1,
+          weight: decayedWeight,
+          edgeType: edge.type,
+        });
+        queue.push(edge.source);
+      } else if (decayedWeight > prev.weight) {
+        prev.weight = decayedWeight;
       }
     }
   }
-  depthOf.delete(componentName);
+  visited.delete(componentName);
+
   const result: BlastRadiusResult = { high: [], medium: [], low: [] };
-  for (const [name, depth] of depthOf) {
-    if (depth === 1) result.high.push(name);
-    else if (depth === 2) result.medium.push(name);
+  const weightedItems: BlastImpactItem[] = [];
+  let weightedSum = 0;
+
+  for (const [name, info] of visited) {
+    if (info.depth === 1) result.high.push(name);
+    else if (info.depth === 2) result.medium.push(name);
     else result.low.push(name);
+
+    weightedSum += info.weight;
+    weightedItems.push({
+      name,
+      depth: info.depth,
+      weight: info.weight,
+      edgeType: info.edgeType,
+      file: compMap.get(name)?.file,
+    });
   }
+
   result.high.sort();
   result.medium.sort();
   result.low.sort();
-  return result;
+  weightedItems.sort((a, b) => b.weight - a.weight || a.depth - b.depth);
+
+  const actionMultiplier = action === "remove" ? 1.35 : action === "rename_endpoint" ? 1.2 : 1.0;
+  const rawScore = Math.min(100, Math.round(weightedSum * 11 * actionMultiplier));
+  const riskLevel: BlastRadiusResult["riskLevel"] =
+    rawScore >= 75 ? "CRITICAL" : rawScore >= 45 ? "HIGH" : rawScore >= 20 ? "MEDIUM" : "LOW";
+
+  const focal = compMap.get(componentName);
+  const brokenEndpoints: string[] = [];
+  for (const e of eds) {
+    if (e.target === componentName && e.type === "CALLS_REMOTE") {
+      brokenEndpoints.push(`${e.source.replace(/@(frontend|backend)$/, "")} → ${e.protocol}`);
+    }
+  }
+  for (const ep of focal?.payload.endpoints ?? []) {
+    if (action !== "modify") {
+      const label = `${ep.method} ${ep.path}`;
+      if (!brokenEndpoints.some((b) => b.includes(label))) brokenEndpoints.push(label);
+    }
+  }
+
+  const checklist: string[] = [];
+  if (result.high.length > 0) {
+    checklist.push(
+      `Verify direct callers (${result.high.map((n) => n.replace(/@(frontend|backend)$/, "")).slice(0, 5).join(", ")})`
+    );
+  }
+  if (brokenEndpoints.length > 0) {
+    checklist.push(`Re-test ${brokenEndpoints.length} HTTP contract(s) bridging frontend and backend`);
+  }
+  if (result.medium.length > 0) {
+    checklist.push(`Smoke-test ${result.medium.length} second-order UI pages/services`);
+  }
+  if (checklist.length === 0) {
+    checklist.push("No upstream dependents affected — local unit verification is sufficient.");
+  }
+
+  return {
+    ...result,
+    riskScore: rawScore,
+    riskLevel,
+    weightedItems: weightedItems.slice(0, 20),
+    simulation: {
+      action,
+      brokenEndpoints,
+      checklist,
+    },
+  };
+}
+
+export async function getBlastRadius(
+  componentName: string,
+  maxDepth = 3,
+  action: "modify" | "rename_endpoint" | "remove" = "modify"
+): Promise<BlastRadiusResult> {
+  const [comps, eds] = await Promise.all([loadComponents(), loadEdges()]);
+  return computeBlastRadiusFromGraph(comps, eds, componentName, maxDepth, action);
 }
 
 /* ------------------------------------------------------------------ */
@@ -390,7 +556,6 @@ export async function getBlastRadius(componentName: string, maxDepth = 3): Promi
 export async function getSubgraph(names: string[]): Promise<{ nodes: GraphNode[]; edges: GraphEdge[] }> {
   const [comps, eds] = await Promise.all([loadComponents(), loadEdges()]);
   const wanted = new Set(names);
-  // expand to direct neighbors
   for (const e of eds) {
     if (wanted.has(e.source)) wanted.add(e.target);
     if (wanted.has(e.target)) wanted.add(e.source);
@@ -401,85 +566,10 @@ export async function getSubgraph(names: string[]): Promise<{ nodes: GraphNode[]
 }
 
 /* ------------------------------------------------------------------ */
-/* Architecture drift detection                                        */
+/* Architecture drift, syntax & contract diagnostics                   */
 /* ------------------------------------------------------------------ */
 
 export async function getDriftViolations(): Promise<DriftViolation[]> {
   const [comps, eds] = await Promise.all([loadComponents(), loadEdges()]);
-  const byName = new Map(comps.map((c) => [c.name, c]));
-  const violations: DriftViolation[] = [];
-
-  // Rule 1: CONTROLLER injecting a REPOSITORY directly (should go via SERVICE)
-  for (const c of comps.filter((x) => x.type === "CONTROLLER")) {
-    for (const e of eds.filter((x) => x.source === c.name && x.type === "INJECTS")) {
-      const target = byName.get(e.target);
-      if (target && target.type === "REPOSITORY") {
-        violations.push({
-          rule: "LAYER_VIOLATION",
-          description: `Controller "${c.name}" injects repository "${target.name}" directly — persistence access should flow through a @Service layer.`,
-          file: `${c.file}:${c.startLine}`,
-          severity: "HIGH",
-        });
-      }
-    }
-  }
-
-  // Rule 2: SERVICE -> SERVICE cycles
-  const services = comps.filter((c) => c.type === "SERVICE").map((c) => c.name);
-  const serviceSet = new Set(services);
-  const serviceEdges = eds.filter(
-    (e) => e.type === "INJECTS" && serviceSet.has(e.source) && serviceSet.has(e.target)
-  );
-  const adj = new Map<string, string[]>();
-  for (const e of serviceEdges) {
-    if (!adj.has(e.source)) adj.set(e.source, []);
-    adj.get(e.source)!.push(e.target);
-  }
-  const reported = new Set<string>();
-  for (const s of services) {
-    // DFS from s to detect a path back to s
-    const stack: { node: string; path: string[] }[] = [{ node: s, path: [s] }];
-    const visited = new Set<string>();
-    while (stack.length > 0) {
-      const { node, path } = stack.pop()!;
-      if (visited.has(node)) continue;
-      visited.add(node);
-      for (const nxt of adj.get(node) ?? []) {
-        if (nxt === s) {
-          const cycle = [...path, s].join(" → ");
-          const cycleKey = [...path].sort().join("+");
-          if (!reported.has(cycleKey)) {
-            reported.add(cycleKey);
-            const file = byName.get(s)?.file ?? "";
-            violations.push({
-              rule: "CIRCULAR_DEPENDENCY",
-              description: `Circular service dependency detected: ${cycle}. Break the cycle with an event or interface abstraction.`,
-              file: `${file}:${byName.get(s)?.startLine ?? 1}`,
-              severity: "MEDIUM",
-            });
-          }
-        } else if (!path.includes(nxt)) {
-          stack.push({ node: nxt, path: [...path, nxt] });
-        }
-      }
-    }
-  }
-
-  // Rule 3: frontend component bypassing the API service layer
-  for (const c of comps.filter((x) => x.repo === "frontend")) {
-    const directRemote = eds.some((e) => e.source === c.name && e.type === "CALLS_REMOTE");
-    if (directRemote && c.type !== "API_SERVICE") {
-      violations.push({
-        rule: "API_LAYER_BYPASS",
-        description: `Frontend ${c.type.toLowerCase()} "${c.name}" issues raw HTTP calls directly instead of delegating to the agent API service module.`,
-        file: `${c.file}:${c.startLine}`,
-        severity: "MEDIUM",
-      });
-    }
-  }
-
-  const rank: Record<string, number> = { HIGH: 0, MEDIUM: 1, LOW: 2 };
-  return violations
-    .sort((a, b) => rank[a.severity] - rank[b.severity])
-    .map((v) => ({ ...v, description: v.description.replace(/@(frontend|backend)\b/g, "") }));
+  return evaluateDiagnostics(comps, eds);
 }

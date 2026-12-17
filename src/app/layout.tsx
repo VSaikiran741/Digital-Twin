@@ -3,15 +3,17 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "CodeContext AI v2 — Codebase Intelligence & Digital Twin",
+  title: "CodeContext AI v2 — Architecture Digital Twin",
   description:
-    "Enterprise codebase intelligence platform: architecture digital twin, Graph-RAG chat with grounded citations, blast-radius analysis, and drift detection.",
+    "Codebase intelligence workbench: architecture graph, citation-grounded Graph-RAG chat, blast-radius analysis, and drift checks.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {
   return (
     <html lang="en" className="dark">
-      <body className="bg-[#0B1120] text-[#E5E7EB] antialiased selection:bg-[#22C7D6]/20 selection:text-[#22C7D6]">{children}</body>
+      <body className="bg-[#0B0B0C] text-[#EDEDED] font-sans antialiased selection:bg-[#10B981]/25 selection:text-[#EDEDED]">
+        {children}
+      </body>
     </html>
   );
 }

@@ -1,7 +1,7 @@
 import fs from "fs";
 import path from "path";
-import manifest, { resolveRepoPath } from "./manifest";
-import { scanAll } from "./scanner";
+import manifest from "./manifest";
+import { collectRepoFiles, scanAll } from "./scanner";
 import { contractMatcher } from "./matcher";
 import { ensureSchema, getCounts, getLastSync, persistGraph } from "./store";
 import { generateSummary, getVectorStore } from "./vector";
@@ -78,17 +78,7 @@ let pendingChanges = new Set<string>();
 function repoFiles(): string[] {
   const out: string[] = [];
   for (const repo of manifest.repositories) {
-    const root = resolveRepoPath(repo);
-    const walk = (dir: string) => {
-      if (!fs.existsSync(dir)) return;
-      for (const e of fs.readdirSync(dir, { withFileTypes: true })) {
-        if (manifest.excludePatterns.includes(e.name)) continue;
-        const full = path.join(dir, e.name);
-        if (e.isDirectory()) walk(full);
-        else if (/\.(js|jsx|ts|tsx|java)$/.test(e.name)) out.push(full);
-      }
-    };
-    walk(root);
+    out.push(...collectRepoFiles(repo));
   }
   return out;
 }
@@ -135,6 +125,11 @@ function pollChanges(): void {
     pendingChanges = new Set();
     void runScan(batch).catch(() => undefined);
   }, 1000);
+}
+
+export function clearWatcherSnapshot(): void {
+  snapshot = new Map();
+  pendingChanges = new Set();
 }
 
 export function startWatcher(): void {

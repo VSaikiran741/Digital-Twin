@@ -12,10 +12,10 @@ export default function CitationLink({ file, line, onClick }: Props) {
       type="button"
       onClick={() => onClick?.(file, line)}
       title={`Jump to ${file}:${line} on the graph`}
-      className="inline-flex items-center gap-1 align-baseline mx-0.5 px-1.5 py-0.5 rounded bg-[#182235] hover:bg-[#1E293B] border border-[#263449] text-[#38BDF8] hover:text-[#E5E7EB] text-[11px] font-mono cursor-pointer transition-colors"
+      className="inline-flex items-center gap-1 align-baseline mx-1 px-1.5 py-0.5 rounded-[4px] bg-[#1D1F22] hover:bg-[#25282C] border border-white/[0.08] hover:border-[#10B981]/40 text-[#34D399] hover:text-[#EDEDED] text-[11px] font-mono tabular-nums cursor-pointer transition-colors duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#10B981]"
     >
-      <FileCode2 size={11} className="text-[#38BDF8]" />
-      {file}:{line}
+      <FileCode2 size={12} strokeWidth={1.5} className="text-[#71717A] shrink-0" />
+      <span>{file}:{line}</span>
     </button>
   );
 }

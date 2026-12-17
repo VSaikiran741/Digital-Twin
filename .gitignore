@@ -35,3 +35,8 @@ Thumbs.db
 
 # typescript build cache
 *.tsbuildinfo
+
+# cloned external repositories & runtime registry
+/.repos/
+/.codecontext-repos.json
+/.tmp-test/

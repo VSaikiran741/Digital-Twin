@@ -1,0 +1,592 @@
+{
+  "generatedAt": "2026-12-17T07:11:02.350Z",
+  "environment": {
+    "nodeVersion": "v26.13.1",
+    "platform": "win32 10.0.22621 (x64)",
+    "cpuModel": "Intel(R) Core(TM) i5-1035G1 CPU @ 1.00GHz",
+    "cpuCount": 8,
+    "totalMemoryGb": 7.7
+  },
+  "sampleTarget": {
+    "components": 70,
+    "edges": 168,
+    "scanMs": 171.63,
+    "diagnostics": [
+      {
+        "rule": "LAYER_VIOLATION",
+        "severity": "HIGH",
+        "category": "ARCHITECTURE",
+        "file": "src/main/java/io/spring/api/CommentsApi.java:20"
+      },
+      {
+        "rule": "LAYER_VIOLATION",
+        "severity": "HIGH",
+        "category": "ARCHITECTURE",
+        "file": "src/main/java/io/spring/api/UserApi.java:20"
+      },
+      {
+        "rule": "CIRCULAR_DEPENDENCY",
+        "severity": "MEDIUM",
+        "category": "ARCHITECTURE",
+        "file": "src/main/java/io/spring/application/ArticleService.java:14"
+      },
+      {
+        "rule": "API_LAYER_BYPASS",
+        "severity": "MEDIUM",
+        "category": "ARCHITECTURE",
+        "file": "src/components/Settings.js:6"
+      }
+    ],
+    "securitySummary": {
+      "totalEndpoints": 18,
+      "publicCount": 16,
+      "protectedCount": 2,
+      "highRiskCount": 9
+    }
+  },
+  "goldenDatasetSummary": {
+    "totalQueries": 36,
+    "devCount": 24,
+    "heldoutCount": 12,
+    "dev": {
+      "avg_recall": 0.66,
+      "avg_precision": 0.33,
+      "avg_f1": 0.42,
+      "avg_confidence": 0.8,
+      "citation_validity": 1,
+      "recall_ci95": [
+        0.515,
+        0.793
+      ],
+      "avg_e2e_ms": 0.46,
+      "count": 24
+    },
+    "heldout": {
+      "avg_recall": 0.81,
+      "avg_precision": 0.36,
+      "avg_f1": 0.45,
+      "avg_confidence": 0.82,
+      "citation_validity": 1,
+      "recall_ci95": [
+        0.681,
+        0.924
+      ],
+      "avg_e2e_ms": 0.42,
+      "count": 12
+    },
+    "confidenceToF1PearsonR": -0.191,
+    "latencyMs": {
+      "meanSynthesisMs": 0.63,
+      "meanEndToEndMs": 0.92
+    }
+  },
+  "ablation7Way": [
+    {
+      "mode": "sparseOnly",
+      "name": "Sparse TF-IDF only",
+      "avg_recall": 0.52,
+      "avg_precision": 0.36,
+      "avg_f1": 0.4,
+      "seed_precision": 0.36,
+      "avg_confidence": 0.65,
+      "avg_latency_ms": 0.19,
+      "recall_ci95": [
+        0.425,
+        0.619
+      ],
+      "f1_ci95": [
+        0.331,
+        0.476
+      ],
+      "count": 36
+    },
+    {
+      "mode": "denseOnly",
+      "name": "Dense 128-d only",
+      "avg_recall": 0.41,
+      "avg_precision": 0.29,
+      "avg_f1": 0.33,
+      "seed_precision": 0.29,
+      "avg_confidence": 0.69,
+      "avg_latency_ms": 0.12,
+      "recall_ci95": [
+        0.339,
+        0.493
+      ],
+      "f1_ci95": [
+        0.264,
+        0.392
+      ],
+      "count": 36
+    },
+    {
+      "mode": "vectorOnly",
+      "name": "Hybrid Vector-only (0.65/0.35)",
+      "avg_recall": 0.51,
+      "avg_precision": 0.33,
+      "avg_f1": 0.39,
+      "seed_precision": 0.33,
+      "avg_confidence": 0.65,
+      "avg_latency_ms": 0.14,
+      "recall_ci95": [
+        0.418,
+        0.598
+      ],
+      "f1_ci95": [
+        0.324,
+        0.45
+      ],
+      "count": 36
+    },
+    {
+      "mode": "graphOnly",
+      "name": "Graph-only BFS (literal seeds)",
+      "avg_recall": 0.87,
+      "avg_precision": 0.16,
+      "avg_f1": 0.24,
+      "seed_precision": 0.35,
+      "avg_confidence": 0.79,
+      "avg_latency_ms": 0.24,
+      "recall_ci95": [
+        0.794,
+        0.94
+      ],
+      "f1_ci95": [
+        0.204,
+        0.274
+      ],
+      "count": 36
+    },
+    {
+      "mode": "sparseGraph",
+      "name": "Sparse TF-IDF + 2-Hop Graph",
+      "avg_recall": 0.95,
+      "avg_precision": 0.12,
+      "avg_f1": 0.21,
+      "seed_precision": 0.36,
+      "avg_confidence": 0.81,
+      "avg_latency_ms": 0.2,
+      "recall_ci95": [
+        0.908,
+        0.989
+      ],
+      "f1_ci95": [
+        0.188,
+        0.238
+      ],
+      "count": 36
+    },
+    {
+      "mode": "denseGraph",
+      "name": "Dense 128-d + 2-Hop Graph",
+      "avg_recall": 0.92,
+      "avg_precision": 0.11,
+      "avg_f1": 0.19,
+      "seed_precision": 0.29,
+      "avg_confidence": 0.83,
+      "avg_latency_ms": 0.23,
+      "recall_ci95": [
+        0.885,
+        0.967
+      ],
+      "f1_ci95": [
+        0.17,
+        0.211
+      ],
+      "count": 36
+    },
+    {
+      "mode": "graphRag",
+      "name": "Hybrid Graph-RAG (0.65/0.35 + 2-Hop)",
+      "avg_recall": 0.95,
+      "avg_precision": 0.11,
+      "avg_f1": 0.2,
+      "seed_precision": 0.33,
+      "avg_confidence": 0.8,
+      "avg_latency_ms": 0.21,
+      "recall_ci95": [
+        0.906,
+        0.984
+      ],
+      "f1_ci95": [
+        0.177,
+        0.218
+      ],
+      "count": 36
+    }
+  ],
+  "pairedComparisons": {
+    "hybridVsVectorOnlyRecall": {
+      "aWins": 30,
+      "bWins": 0,
+      "ties": 6,
+      "meanDiff": 0.442,
+      "diff_ci95": [
+        0.348,
+        0.533
+      ]
+    },
+    "hybridVsGraphOnlyRecall": {
+      "aWins": 9,
+      "bWins": 1,
+      "ties": 26,
+      "meanDiff": 0.074,
+      "diff_ci95": [
+        0.022,
+        0.139
+      ]
+    }
+  },
+  "parameterSensitivity": {
+    "weights": [
+      {
+        "sparseWeight": 1,
+        "denseWeight": 0,
+        "name": "w=(1,0)",
+        "avg_recall": 0.96,
+        "avg_precision": 0.13,
+        "avg_f1": 0.23,
+        "seed_precision": 0.38,
+        "avg_confidence": 0.8,
+        "avg_latency_ms": 0.1,
+        "recall_ci95": [
+          0.913,
+          0.994
+        ],
+        "f1_ci95": [
+          0.195,
+          0.257
+        ],
+        "count": 24
+      },
+      {
+        "sparseWeight": 0.8,
+        "denseWeight": 0.2,
+        "name": "w=(0.8,0.2)",
+        "avg_recall": 0.96,
+        "avg_precision": 0.12,
+        "avg_f1": 0.22,
+        "seed_precision": 0.36,
+        "avg_confidence": 0.8,
+        "avg_latency_ms": 0.11,
+        "recall_ci95": [
+          0.913,
+          0.994
+        ],
+        "f1_ci95": [
+          0.189,
+          0.247
+        ],
+        "count": 24
+      },
+      {
+        "sparseWeight": 0.65,
+        "denseWeight": 0.35,
+        "name": "w=(0.65,0.35)",
+        "avg_recall": 0.94,
+        "avg_precision": 0.12,
+        "avg_f1": 0.21,
+        "seed_precision": 0.34,
+        "avg_confidence": 0.8,
+        "avg_latency_ms": 0.1,
+        "recall_ci95": [
+          0.883,
+          0.992
+        ],
+        "f1_ci95": [
+          0.177,
+          0.236
+        ],
+        "count": 24
+      },
+      {
+        "sparseWeight": 0.5,
+        "denseWeight": 0.5,
+        "name": "w=(0.5,0.5)",
+        "avg_recall": 0.95,
+        "avg_precision": 0.12,
+        "avg_f1": 0.21,
+        "seed_precision": 0.35,
+        "avg_confidence": 0.8,
+        "avg_latency_ms": 0.1,
+        "recall_ci95": [
+          0.907,
+          0.992
+        ],
+        "f1_ci95": [
+          0.182,
+          0.238
+        ],
+        "count": 24
+      },
+      {
+        "sparseWeight": 0.35,
+        "denseWeight": 0.65,
+        "name": "w=(0.35,0.65)",
+        "avg_recall": 0.95,
+        "avg_precision": 0.12,
+        "avg_f1": 0.21,
+        "seed_precision": 0.33,
+        "avg_confidence": 0.81,
+        "avg_latency_ms": 0.1,
+        "recall_ci95": [
+          0.907,
+          0.992
+        ],
+        "f1_ci95": [
+          0.183,
+          0.24
+        ],
+        "count": 24
+      },
+      {
+        "sparseWeight": 0,
+        "denseWeight": 1,
+        "name": "w=(0,1)",
+        "avg_recall": 0.93,
+        "avg_precision": 0.11,
+        "avg_f1": 0.2,
+        "seed_precision": 0.32,
+        "avg_confidence": 0.83,
+        "avg_latency_ms": 0.09,
+        "recall_ci95": [
+          0.875,
+          0.98
+        ],
+        "f1_ci95": [
+          0.171,
+          0.23
+        ],
+        "count": 24
+      }
+    ],
+    "hops": [
+      {
+        "hops": 1,
+        "name": "1-hop",
+        "avg_recall": 0.84,
+        "avg_precision": 0.2,
+        "avg_f1": 0.31,
+        "seed_precision": 0.34,
+        "avg_confidence": 0.8,
+        "avg_latency_ms": 0.1,
+        "recall_ci95": [
+          0.75,
+          0.92
+        ],
+        "f1_ci95": [
+          0.272,
+          0.358
+        ],
+        "count": 24
+      },
+      {
+        "hops": 2,
+        "name": "2-hop",
+        "avg_recall": 0.94,
+        "avg_precision": 0.12,
+        "avg_f1": 0.21,
+        "seed_precision": 0.34,
+        "avg_confidence": 0.8,
+        "avg_latency_ms": 0.1,
+        "recall_ci95": [
+          0.883,
+          0.992
+        ],
+        "f1_ci95": [
+          0.177,
+          0.236
+        ],
+        "count": 24
+      },
+      {
+        "hops": 3,
+        "name": "3-hop",
+        "avg_recall": 0.96,
+        "avg_precision": 0.1,
+        "avg_f1": 0.18,
+        "seed_precision": 0.34,
+        "avg_confidence": 0.8,
+        "avg_latency_ms": 0.12,
+        "recall_ci95": [
+          0.905,
+          1
+        ],
+        "f1_ci95": [
+          0.156,
+          0.208
+        ],
+        "count": 24
+      }
+    ],
+    "topK": [
+      {
+        "topK": 4,
+        "name": "k=4",
+        "avg_recall": 0.91,
+        "avg_precision": 0.13,
+        "avg_f1": 0.23,
+        "seed_precision": 0.45,
+        "avg_confidence": 0.81,
+        "avg_latency_ms": 0.13,
+        "recall_ci95": [
+          0.825,
+          0.975
+        ],
+        "f1_ci95": [
+          0.197,
+          0.259
+        ],
+        "count": 24
+      },
+      {
+        "topK": 6,
+        "name": "k=6",
+        "avg_recall": 0.94,
+        "avg_precision": 0.13,
+        "avg_f1": 0.22,
+        "seed_precision": 0.41,
+        "avg_confidence": 0.81,
+        "avg_latency_ms": 0.11,
+        "recall_ci95": [
+          0.883,
+          0.992
+        ],
+        "f1_ci95": [
+          0.188,
+          0.247
+        ],
+        "count": 24
+      },
+      {
+        "topK": 8,
+        "name": "k=8",
+        "avg_recall": 0.94,
+        "avg_precision": 0.12,
+        "avg_f1": 0.21,
+        "seed_precision": 0.34,
+        "avg_confidence": 0.8,
+        "avg_latency_ms": 0.16,
+        "recall_ci95": [
+          0.883,
+          0.992
+        ],
+        "f1_ci95": [
+          0.177,
+          0.236
+        ],
+        "count": 24
+      },
+      {
+        "topK": 12,
+        "name": "k=12",
+        "avg_recall": 0.99,
+        "avg_precision": 0.11,
+        "avg_f1": 0.2,
+        "seed_precision": 0.3,
+        "avg_confidence": 0.79,
+        "avg_latency_ms": 0.16,
+        "recall_ci95": [
+          0.963,
+          1
+        ],
+        "f1_ci95": [
+          0.171,
+          0.228
+        ],
+        "count": 24
+      }
+    ]
+  },
+  "crossFrameworkValidation": [
+    {
+      "name": "React/Redux + Spring Boot (RealWorld Sample)",
+      "languages": [
+        "JavaScript",
+        "Java"
+      ],
+      "components": 70,
+      "edges": 168
+    },
+    {
+      "name": "CodeContext AI v2 Self-Scan (Next.js 15 + TypeScript)",
+      "languages": [
+        "TypeScript"
+      ],
+      "components": 47,
+      "edges": 8
+    },
+    {
+      "name": "Polyglot FastAPI + NestJS + TS Client Fixture",
+      "languages": [
+        "Python",
+        "TypeScript"
+      ],
+      "components": 4,
+      "edges": 3,
+      "callersRemote": 3,
+      "diagnosticsCount": 1,
+      "securitySummary": {
+        "totalEndpoints": 5,
+        "publicCount": 1,
+        "protectedCount": 4,
+        "highRiskCount": 0
+      }
+    }
+  ],
+  "seededDefectGroundTruth": {
+    "note": "Controlled synthetic defect corpus (author-constructed)",
+    "tp": 4,
+    "fp": 1,
+    "fn": 2,
+    "precision": 0.8,
+    "recall": 0.667,
+    "f1": 0.727,
+    "securityBoundaryAccuracy": "5/5"
+  },
+  "digitalTwinSyncLatency": {
+    "runsMs": [
+      113.25,
+      116.24,
+      131.89,
+      191.76,
+      116.96
+    ],
+    "meanMs": 134.02,
+    "maxMs": 191.76
+  },
+  "syntheticScalability": [
+    {
+      "nodes": 70,
+      "edges": 85,
+      "indexMs": 1.97,
+      "queryMs": 0.21,
+      "blastMs": 0.66,
+      "heapMb": 27.9
+    },
+    {
+      "nodes": 250,
+      "edges": 310,
+      "indexMs": 6.91,
+      "queryMs": 0.49,
+      "blastMs": 0.4,
+      "heapMb": 24.5
+    },
+    {
+      "nodes": 1000,
+      "edges": 1247,
+      "indexMs": 20.6,
+      "queryMs": 1.76,
+      "blastMs": 1.03,
+      "heapMb": 29.2
+    },
+    {
+      "nodes": 5000,
+      "edges": 6247,
+      "indexMs": 139.26,
+      "queryMs": 4.48,
+      "blastMs": 5.05,
+      "heapMb": 51.6
+    }
+  ]
+}

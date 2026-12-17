@@ -6,7 +6,10 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test": "node scripts/run-tests.mjs",
+    "check": "node scripts/ci-check.mjs",
+    "benchmark": "node scripts/run-paper-experiments.mjs"
   },
   "dependencies": {
     "@xyflow/react": "^12.4.2",

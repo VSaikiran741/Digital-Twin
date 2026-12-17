@@ -1,24 +1,39 @@
 import type { RagContext, SemanticHit } from "@/types";
 import { loadComponents, loadEdges } from "./store";
-import { getVectorStore } from "./vector";
+import { getVectorStore, tokenize } from "./vector";
 
 /**
- * GraphRAG — dual retrieval: semantic (TF-IDF vector search over component
- * summaries) fused with structural traversal of the architecture graph
- * (2-hop neighborhood expansion over Neo4j-style edges persisted in PG).
+ * GraphRAG — dual retrieval: hybrid semantic (TF-IDF + 128-d dense vector
+ * search over component summaries) fused with 2-hop structural traversal
+ * over the architecture graph.
  */
 
-export async function retrieve(question: string, topK = 8): Promise<RagContext> {
+export type RetrievalMode =
+  | "sparseOnly"
+  | "denseOnly"
+  | "vectorOnly"
+  | "graphOnly"
+  | "sparseGraph"
+  | "denseGraph"
+  | "graphRag";
+
+export interface RetrievalOptions {
+  hops?: number;
+  sparseWeight?: number;
+  denseWeight?: number;
+}
+
+export async function retrieveWithMode(
+  question: string,
+  mode: RetrievalMode = "graphRag",
+  topK = 8,
+  options: RetrievalOptions = {}
+): Promise<RagContext> {
   const vectorStore = getVectorStore();
   if (vectorStore.size === 0) {
     await vectorStore.buildFromStore();
   }
 
-  // Step 1: semantic retrieval
-  const semanticChunks: SemanticHit[] = vectorStore.search(question, topK);
-  const semanticNames = new Set(semanticChunks.map((c) => c.name));
-
-  // Step 2: structural expansion — 2-hop neighborhood over the graph
   const [components, edges] = await Promise.all([loadComponents(), loadEdges()]);
   const adjacency = new Map<string, Set<string>>();
   const addLink = (a: string, b: string) => {
@@ -30,19 +45,65 @@ export async function retrieve(question: string, topK = 8): Promise<RagContext> 
     addLink(e.target, e.source);
   }
 
-  const neighborhood = new Set<string>(semanticNames);
-  let frontier = [...semanticNames];
-  for (let hop = 0; hop < 2; hop++) {
-    const next: string[] = [];
-    for (const name of frontier) {
-      for (const nb of adjacency.get(name) ?? []) {
-        if (!neighborhood.has(nb)) {
-          neighborhood.add(nb);
-          next.push(nb);
+  let semanticChunks: SemanticHit[] = [];
+  const seedNames = new Set<string>();
+
+  if (mode === "graphOnly") {
+    // graphOnly: literal keyword-to-component match without vector similarity ranking
+    const tokens = new Set(tokenize(question));
+    const literalHits = components.filter((c) => {
+      const nameToks = tokenize(c.name);
+      return nameToks.some((t) => tokens.has(t));
+    });
+    for (const c of literalHits.slice(0, topK)) {
+      seedNames.add(c.name);
+      semanticChunks.push({
+        name: c.name,
+        file: c.file,
+        repo: c.repo,
+        type: c.type,
+        startLine: c.startLine,
+        endLine: c.endLine,
+        summary: c.summary,
+        score: 0.35,
+      });
+    }
+  } else {
+    const weights =
+      mode === "sparseOnly" || mode === "sparseGraph"
+        ? { sparseWeight: 1, denseWeight: 0 }
+        : mode === "denseOnly" || mode === "denseGraph"
+          ? { sparseWeight: 0, denseWeight: 1 }
+          : {
+              sparseWeight: options.sparseWeight ?? 0.65,
+              denseWeight: options.denseWeight ?? 0.35,
+            };
+    semanticChunks = vectorStore.search(question, topK, weights);
+    for (const c of semanticChunks) seedNames.add(c.name);
+  }
+
+  const useGraph =
+    mode === "graphOnly" ||
+    mode === "sparseGraph" ||
+    mode === "denseGraph" ||
+    mode === "graphRag";
+  const maxHops = options.hops ?? 2;
+
+  const neighborhood = new Set<string>(seedNames);
+  if (useGraph) {
+    let frontier = [...seedNames];
+    for (let hop = 0; hop < maxHops; hop++) {
+      const next: string[] = [];
+      for (const name of frontier) {
+        for (const nb of adjacency.get(name) ?? []) {
+          if (!neighborhood.has(nb)) {
+            neighborhood.add(nb);
+            next.push(nb);
+          }
         }
       }
+      frontier = next;
     }
-    frontier = next;
   }
 
   const graphNodes = components
@@ -60,17 +121,18 @@ export async function retrieve(question: string, topK = 8): Promise<RagContext> 
     .filter((e) => neighborhood.has(e.source) && neighborhood.has(e.target))
     .map((e) => ({ source: e.source, target: e.target, type: e.type, protocol: e.protocol }));
 
-  // Step 3: agreement — fraction of semantic hits that are structurally
-  // connected to at least one other candidate inside the neighborhood.
   let connected = 0;
-  for (const name of semanticNames) {
-    const linked = graphEdges.some((e) => e.source === name || e.target === name);
-    if (linked) connected++;
+  for (const name of seedNames) {
+    if (graphEdges.some((e) => e.source === name || e.target === name)) connected++;
   }
   const agreementScore =
     semanticChunks.length === 0 ? 0 : connected / semanticChunks.length;
 
   return { semanticChunks, graphNodes, graphEdges, agreementScore };
+}
+
+export async function retrieve(question: string, topK = 8): Promise<RagContext> {
+  return retrieveWithMode(question, "graphRag", topK);
 }
 
 /* ------------------------------------------------------------------ */
@@ -88,9 +150,6 @@ export function scoreConfidence(
       ? 0
       : similarities.reduce((a, b) => a + b, 0) / similarities.length;
   const graphStrength = Math.min(graphNodeCount / 10, 1);
-  // normalize the raw cosine average into the same 0..1 band as the
-  // original 3-signal scoring (similarities on short code docs are
-  // compressed); use sqrt expansion rather than inventing new signals
   const normalized = Math.min(Math.sqrt(Math.max(avgSimilarity, 0)), 1);
   const confidence = 0.4 * normalized + 0.3 * graphStrength + 0.3 * agreement;
   const rounded = Math.round(confidence * 100) / 100;

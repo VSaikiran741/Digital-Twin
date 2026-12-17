@@ -38,6 +38,8 @@
   ],
   "exclude": [
     "node_modules",
-    "sample-repos"
+    "sample-repos",
+    ".tmp-test",
+    "reproducibility"
   ]
 }

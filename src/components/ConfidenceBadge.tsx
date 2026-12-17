@@ -8,18 +8,18 @@ export default function ConfidenceBadge({ score, label }: Props) {
   const isHigh = label === "HIGH";
   const isMed = label === "MEDIUM";
 
-  const dotColor = isHigh ? "bg-[#22C55E]" : isMed ? "bg-[#EAB308]" : "bg-[#EF4444]";
-  const textColor = isHigh ? "text-[#22C55E]" : isMed ? "text-[#EAB308]" : "text-[#EF4444]";
+  const dotColor = isHigh ? "bg-[#10B981]" : isMed ? "bg-[#EAB308]" : "bg-[#EF4444]";
+  const textColor = isHigh ? "text-[#34D399]" : isMed ? "text-[#EAB308]" : "text-[#EF4444]";
   const text = isHigh ? "High confidence" : isMed ? "Medium confidence" : "Low evidence";
 
   return (
     <span
-      className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-md text-[11px] font-medium bg-[#182235] border border-[#263449] text-[#94A3B8]"
+      className="inline-flex items-center gap-2 px-2 py-0.5 rounded-[4px] text-[11px] font-normal bg-[#1D1F22] border border-white/[0.08] text-[#A1A1AA]"
       title="Blend of semantic similarity, graph evidence volume and retrieval agreement"
     >
-      <span className={`w-1.5 h-1.5 rounded-full ${dotColor}`} />
+      <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotColor}`} />
       <span className={textColor}>{text}</span>
-      <span className="font-mono text-[#E5E7EB]">{pct}%</span>
+      <span className="font-mono text-[#EDEDED] tabular-nums">{pct}%</span>
     </span>
   );
 }

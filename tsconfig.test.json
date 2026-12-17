@@ -1,0 +1,25 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "outDir": ".tmp-test",
+    "rootDir": ".",
+    "module": "commonjs",
+    "moduleResolution": "node",
+    "incremental": false
+  },
+  "include": [
+    "src/types/**/*.ts",
+    "src/db/**/*.ts",
+    "src/lib/**/*.ts",
+    "src/__tests__/**/*.ts",
+    "scripts/ci-check.ts",
+    "scripts/paper-experiments.ts"
+  ],
+  "exclude": [
+    "node_modules",
+    "sample-repos",
+    ".tmp-test",
+    "reproducibility"
+  ]
+}

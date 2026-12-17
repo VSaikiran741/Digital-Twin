@@ -1,6 +1,7 @@
 "use client";
 
-import { CheckCircle2, ShieldAlert, X } from "lucide-react";
+import { useMemo, useState } from "react";
+import { CheckCircle2, ChevronDown, ChevronRight, Loader2, ShieldAlert, Wrench, X } from "lucide-react";
 import type { DriftViolation } from "@/types";
 
 interface Props {
@@ -10,79 +11,184 @@ interface Props {
 }
 
 const SEVERITY_STYLE: Record<string, string> = {
-  HIGH: "bg-[#EF4444]/10 text-[#EF4444] border-[#EF4444]/30",
-  MEDIUM: "bg-[#EAB308]/10 text-[#EAB308] border-[#EAB308]/30",
-  LOW: "bg-[#60A5FA]/10 text-[#60A5FA] border-[#60A5FA]/30",
+  HIGH: "bg-[#E5484D]/10 text-[#E5484D] border-[#E5484D]/25",
+  MEDIUM: "bg-[#E0A94F]/10 text-[#E0A94F] border-[#E0A94F]/25",
+  LOW: "bg-[#38BDF8]/10 text-[#38BDF8] border-[#38BDF8]/25",
 };
 
+type CategoryFilter = "ALL" | "ARCHITECTURE" | "SYNTAX" | "CONTRACT" | "LOGIC";
+
 export default function DriftReportModal({ violations, loading, onClose }: Props) {
+  const [category, setCategory] = useState<CategoryFilter>("ALL");
+  const [expandedPatch, setExpandedPatch] = useState<number | null>(null);
+
+  const counts = useMemo(() => {
+    const map: Record<CategoryFilter, number> = { ALL: 0, ARCHITECTURE: 0, SYNTAX: 0, CONTRACT: 0, LOGIC: 0 };
+    for (const v of violations ?? []) {
+      map.ALL++;
+      const cat = (v.category ?? "ARCHITECTURE") as CategoryFilter;
+      if (cat in map) map[cat]++;
+    }
+    return map;
+  }, [violations]);
+
+  const filtered = useMemo(() => {
+    if (!violations) return [];
+    if (category === "ALL") return violations;
+    return violations.filter((v) => (v.category ?? "ARCHITECTURE") === category);
+  }, [violations, category]);
+
   return (
-    <div className="fixed inset-0 z-50 bg-black/80 flex items-center justify-center p-6" onClick={onClose}>
+    <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4 sm:p-6" onClick={onClose}>
       <div
-        className="w-full max-w-3xl bg-[#151E2E] border border-[#263449] rounded-lg shadow-2xl overflow-hidden"
+        className="w-full max-w-4xl bg-[#111214] border border-white/[0.1] rounded-[6px] shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="flex items-center justify-between px-5 py-3.5 bg-[#182235] border-b border-[#263449]">
-          <div className="flex items-center gap-2.5">
-            <span className="w-7 h-7 rounded-md bg-[#151E2E] border border-[#263449] flex items-center justify-center">
-              <ShieldAlert size={15} className="text-[#EAB308]" />
+        <div className="flex items-center justify-between px-5 py-3 bg-[#161719] border-b border-white/[0.08] gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <span className="w-8 h-8 rounded-lg bg-[#19191B] border border-white/[0.08] flex items-center justify-center shrink-0">
+              <ShieldAlert size={16} strokeWidth={1.5} className="text-[#A1A1A6]" />
             </span>
-            <div>
-              <h2 className="text-xs font-semibold text-[#E5E7EB]">Architecture Drift Report</h2>
-              <p className="text-[10px] text-[#64748B] font-mono">layer rules · cycle detection · API-boundary checks</p>
+            <div className="min-w-0">
+              <h2 className="text-sm font-medium text-[#EDEDED]">Architecture & contract diagnostics</h2>
+              <p className="text-xs text-[#85858B] truncate">
+                Layer rules, AST syntax checks, broken API contracts, DTO mismatches, and refactor patches
+              </p>
             </div>
           </div>
-          <button onClick={onClose} className="text-[#94A3B8] hover:text-[#E5E7EB] transition-colors">
-            <X size={16} />
+          <button
+            onClick={onClose}
+            aria-label="Close drift report"
+            className="w-8 h-8 flex items-center justify-center rounded-lg text-[#A1A1A6] hover:text-[#EDEDED] hover:bg-[#2A2A2D] transition-colors duration-150 shrink-0 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#38BDF8]"
+          >
+            <X size={16} strokeWidth={1.5} />
           </button>
         </div>
 
-        <div className="max-h-[65vh] overflow-y-auto scrollbar-thin p-5">
+        {!loading && violations && violations.length > 0 && (
+          <div className="px-6 py-2.5 bg-[#141415] border-b border-white/[0.08] flex flex-wrap items-center gap-2">
+            {(
+              [
+                ["ALL", "All"],
+                ["ARCHITECTURE", "Architecture"],
+                ["CONTRACT", "Contracts & DTOs"],
+                ["SYNTAX", "Syntax"],
+                ["LOGIC", "Logic"],
+              ] as [CategoryFilter, string][]
+            ).map(([key, label]) => (
+              <button
+                key={key}
+                type="button"
+                onClick={() => {
+                  setCategory(key);
+                  setExpandedPatch(null);
+                }}
+                className={`h-7 px-2.5 rounded-[4px] text-xs font-medium border transition-colors duration-150 flex items-center gap-1.5 ${
+                  category === key
+                    ? "bg-[#10B981]/15 border-[#10B981]/40 text-[#34D399]"
+                    : "bg-[#161719] border-white/[0.08] text-[#A1A1AA] hover:text-[#EDEDED]"
+                }`}
+              >
+                <span>{label}</span>
+                <span className="font-mono text-[11px] text-[#85858B] tabular-nums">{counts[key]}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="max-h-[60vh] overflow-y-auto scrollbar-thin p-6">
           {loading ? (
-            <div className="flex items-center justify-center py-12 gap-2.5 text-xs text-[#94A3B8]">
-              <span className="w-4 h-4 border-2 border-[#EAB308] border-t-transparent rounded-full animate-spin" />
-              Analyzing the graph for architecture drift…
+            <div className="flex items-center justify-center py-12 gap-3 text-xs text-[#A1A1A6]">
+              <Loader2 size={16} strokeWidth={1.5} className="text-[#10B981] animate-spin" />
+              <span>Analyzing architecture, syntax, and cross-stack contracts</span>
             </div>
-          ) : !violations || violations.length === 0 ? (
-            <div className="flex flex-col items-center py-10 text-center">
-              <CheckCircle2 size={36} className="text-[#22C55E] mb-2" />
-              <p className="text-xs text-[#E5E7EB] font-medium">No drift detected. Architecture is compliant.</p>
-              <p className="text-[11px] text-[#64748B] mt-1">All layered-architecture rules pass against current graph definitions.</p>
+          ) : filtered.length === 0 ? (
+            <div className="flex flex-col items-center py-12 text-center">
+              <CheckCircle2 size={32} strokeWidth={1.5} className="text-[#4CC38A] mb-3" />
+              <p className="text-sm text-[#EDEDED] font-medium">No findings in this category</p>
+              <p className="text-xs text-[#85858B] mt-1">All rules and cross-stack contracts in this view passed cleanly.</p>
             </div>
           ) : (
-            <div className="border border-[#263449] rounded-md overflow-hidden bg-[#0B1120]">
-              <table className="w-full text-left text-xs">
-                <thead>
-                  <tr className="text-[10px] uppercase tracking-wider text-[#64748B] bg-[#182235] border-b border-[#263449]">
-                    <th className="py-2 px-3 font-medium">Severity</th>
-                    <th className="py-2 px-3 font-medium">Rule</th>
-                    <th className="py-2 px-3 font-medium">Description</th>
-                    <th className="py-2 px-3 font-medium">Location</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {violations.map((v, i) => (
-                    <tr key={i} className="border-b border-[#263449]/70 hover:bg-[#151E2E] align-top transition-colors">
-                      <td className="py-2.5 px-3">
-                        <span className={`inline-block text-[9px] font-mono font-bold px-2 py-0.5 rounded border ${SEVERITY_STYLE[v.severity]}`}>
+            <div className="border border-white/[0.08] rounded-xl overflow-hidden bg-[#141415] divide-y divide-white/[0.06]">
+              {filtered.map((v, i) => {
+                const isOpen = expandedPatch === i;
+                return (
+                  <div key={`${v.rule}-${v.file}-${i}`} className="hover:bg-[#19191B]/70 transition-colors duration-150">
+                    <div className="px-4 py-3 grid grid-cols-1 md:grid-cols-[88px_170px_1fr_auto] gap-3 items-start text-xs">
+                      <div>
+                        <span
+                          className={`inline-block text-[11px] font-mono font-medium px-2 py-0.5 rounded border ${SEVERITY_STYLE[v.severity]}`}
+                        >
                           {v.severity}
                         </span>
-                      </td>
-                      <td className="py-2.5 px-3 font-mono text-[11px] text-[#E5E7EB] whitespace-nowrap">{v.rule}</td>
-                      <td className="py-2.5 px-3 text-xs text-[#94A3B8] leading-relaxed">{v.description}</td>
-                      <td className="py-2.5 px-3 font-mono text-[11px] text-[#38BDF8] whitespace-nowrap">{v.file}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+                      </div>
+                      <div className="min-w-0">
+                        <div className="font-mono text-[#EDEDED] truncate">{v.rule}</div>
+                        <div className="text-[11px] text-[#85858B] font-mono mt-0.5">
+                          {v.category ?? "ARCHITECTURE"}
+                        </div>
+                      </div>
+                      <div className="min-w-0 space-y-1">
+                        <p className="text-[#A1A1A6] leading-5">{v.description}</p>
+                        <div className="font-mono text-[11px] text-[#34D399] truncate">{v.file}</div>
+                      </div>
+                      <div className="flex items-center justify-end">
+                        {v.fixPatch ? (
+                          <button
+                            type="button"
+                            onClick={() => setExpandedPatch(isOpen ? null : i)}
+                            className="h-7 px-2.5 rounded-md border border-white/[0.08] bg-[#232325] hover:bg-[#2A2A2D] text-[11px] font-medium text-[#EDEDED] flex items-center gap-1.5 whitespace-nowrap"
+                          >
+                            <Wrench size={14} strokeWidth={1.5} className="text-[#10B981]" />
+                            <span>Preview fix</span>
+                            {isOpen ? (
+                              <ChevronDown size={14} strokeWidth={1.5} />
+                            ) : (
+                              <ChevronRight size={14} strokeWidth={1.5} />
+                            )}
+                          </button>
+                        ) : null}
+                      </div>
+                    </div>
+                    {isOpen && v.fixPatch && (
+                      <div className="px-4 pb-4">
+                        <div className="rounded-lg border border-white/[0.08] bg-[#0F0F10] overflow-hidden">
+                          {v.fixTitle && (
+                            <div className="px-3 py-2 border-b border-white/[0.08] bg-[#19191B] text-[11px] font-medium text-[#EDEDED]">
+                              {v.fixTitle}
+                            </div>
+                          )}
+                          <pre className="p-3 text-[11px] font-mono leading-5 overflow-x-auto text-[#A1A1A6]">
+                            {v.fixPatch.split("\n").map((line, li) => {
+                              const cls = line.startsWith("+")
+                                ? "text-[#4CC38A] bg-[#4CC38A]/5 block"
+                                : line.startsWith("-")
+                                  ? "text-[#E5484D] bg-[#E5484D]/5 block"
+                                  : "block";
+                              return (
+                                <span key={li} className={cls}>
+                                  {line}
+                                </span>
+                              );
+                            })}
+                          </pre>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
             </div>
           )}
         </div>
 
-        <div className="px-5 py-3 bg-[#182235] border-t border-[#263449] flex justify-end">
+        <div className="px-6 py-4 bg-[#232325] border-t border-white/[0.08] flex items-center justify-between">
+          <span className="text-xs text-[#85858B] font-mono tabular-nums">
+            Showing {filtered.length} of {violations?.length ?? 0} findings
+          </span>
           <button
             onClick={onClose}
-            className="text-xs font-medium px-3.5 py-1.5 rounded-md bg-[#151E2E] border border-[#263449] text-[#E5E7EB] hover:bg-[#182235] hover:border-[#334155] transition-colors"
+            className="h-9 text-xs font-medium px-4 rounded-lg bg-[#19191B] border border-white/[0.08] text-[#EDEDED] hover:bg-[#2A2A2D] hover:border-white/[0.16] active:scale-[0.98] transition-[background-color,border-color,transform] duration-150 focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-[#38BDF8]"
           >
             Close
           </button>

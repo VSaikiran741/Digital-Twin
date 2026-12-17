@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { ensureReady, getPipelineState, repoCount } from "@/lib/pipeline";
-import { getCounts } from "@/lib/store";
+import { getCounts, getStorageMode } from "@/lib/store";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -18,6 +18,8 @@ export async function GET() {
       lastSync: state.lastSync,
       watcherActive: state.watcherActive,
       error: state.lastError,
+      storageMode: getStorageMode(),
+      llmMode: process.env.GEMINI_API_KEY ? "gemini-graph-rag" : "grounded-synthesizer",
     });
   } catch (err) {
     return NextResponse.json(
