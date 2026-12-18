@@ -186,7 +186,7 @@ export function evaluateDiagnostics(
             description: pathOnlyMatchMethod
               ? `Frontend "${cleanName(c.name)}" calls ${call.method} ${call.url}, but backend exposes ${pathOnlyMatchMethod} for this path.`
               : `Frontend "${cleanName(c.name)}" calls ${call.method} ${call.url}, which has no matching backend controller endpoint.`,
-            file: `${c.file}:${c.startLine}`,
+            file: `${c.file}:${call.line ?? c.startLine}`,
             severity: pathOnlyMatchMethod ? "HIGH" : "MEDIUM",
             fixTitle: pathOnlyMatchMethod
               ? `Align HTTP method to ${pathOnlyMatchMethod}`
@@ -210,7 +210,7 @@ export function evaluateDiagnostics(
                 rule: "DTO_MISMATCH",
                 category: "CONTRACT",
                 description: `Payload keys [${unknownKeys.join(", ")}] sent by "${cleanName(c.name)}" to ${call.method} ${call.url} are missing in DTO "${matchedEndpointRequestType}".`,
-                file: `${c.file}:${c.startLine}`,
+                file: `${c.file}:${call.line ?? c.startLine}`,
                 severity: "MEDIUM",
                 fixTitle: `Sync payload fields with ${matchedEndpointRequestType}`,
                 fixPatch: `Expected DTO fields in ${dto?.file ?? matchedEndpointRequestType}: ${(dto?.payload.fields ?? []).join(", ")}`,

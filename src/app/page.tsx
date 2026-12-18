@@ -90,6 +90,7 @@ export default function App() {
     null
   );
   const focusSeq = useRef(0);
+  const lastSyncRef = useRef<string | null>(null);
 
   const refreshGraph = useCallback(async () => {
     setGraphLoading(true);
@@ -104,6 +105,7 @@ export default function App() {
       ]);
       setGraph(g);
       setStatus(s);
+      lastSyncRef.current = s.lastSync ?? null;
       setHistorySource(h.source);
       setCommits(h.commits);
       setViolations(d);
@@ -133,13 +135,22 @@ export default function App() {
   useEffect(() => {
     const t = setInterval(async () => {
       try {
-        setStatus(await getStatus());
+        const nextStatus = await getStatus();
+        setStatus(nextStatus);
+        if (
+          nextStatus.lastSync &&
+          lastSyncRef.current &&
+          nextStatus.lastSync !== lastSyncRef.current &&
+          nextStatus.status !== "scanning"
+        ) {
+          void refreshGraph();
+        }
       } catch {
         /* keep last known status */
       }
-    }, 6000);
+    }, 2500);
     return () => clearInterval(t);
-  }, []);
+  }, [refreshGraph]);
 
   // Load real blast-radius data whenever the selected component changes
   const loadInspectorBlast = useCallback(

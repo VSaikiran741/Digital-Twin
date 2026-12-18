@@ -258,7 +258,7 @@ export interface StoredComponent {
   summary: string;
   payload: {
     endpoints?: { method: string; path: string; requestType?: string; responseType?: string; handler?: string }[];
-    apiCalls?: { method: string; url: string; function?: string; payloadKeys?: string[] }[];
+    apiCalls?: { method: string; url: string; function?: string; line?: number; payloadKeys?: string[] }[];
     injects?: string[];
     imports?: string[];
     stateUsage?: string[];

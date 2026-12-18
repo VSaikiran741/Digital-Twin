@@ -20,20 +20,73 @@ export function detectLanguageInDir(dir: string): RepoConfig["language"] {
   let ts = 0;
   let js = 0;
   let java = 0;
+  let scanned = 0;
 
-  const walk = (d: string, depth = 0) => {
-    if (depth > 4 || !fs.existsSync(d)) return;
-    for (const entry of fs.readdirSync(d, { withFileTypes: true })) {
-      if (entry.name.startsWith(".") || entry.name === "node_modules") continue;
-      const full = path.join(d, entry.name);
-      if (entry.isDirectory()) walk(full, depth + 1);
-      else if (entry.name.endsWith(".py")) py++;
-      else if (/\.tsx?$/.test(entry.name)) ts++;
-      else if (/\.jsx?$/.test(entry.name)) js++;
-      else if (entry.name.endsWith(".java")) java++;
+  const IGNORED = new Set([
+    "node_modules",
+    "target",
+    "build",
+    "dist",
+    "out",
+    ".next",
+    ".mvn",
+    ".gradle",
+    "vendor",
+    "__pycache__",
+    "venv",
+    ".venv",
+    "coverage",
+  ]);
+
+  const queue: { d: string; depth: number }[] = [{ d: dir, depth: 0 }];
+  let head = 0;
+  while (head < queue.length && scanned < 600) {
+    const { d, depth } = queue[head++];
+    if (!fs.existsSync(d)) continue;
+    let entries: fs.Dirent[];
+    try {
+      entries = fs.readdirSync(d, { withFileTypes: true });
+    } catch {
+      continue;
     }
-  };
-  walk(dir);
+    for (const entry of entries) {
+      if (entry.name.startsWith(".") || IGNORED.has(entry.name)) continue;
+      const full = path.join(d, entry.name);
+      if (entry.isDirectory()) {
+        if (depth < 12) queue.push({ d: full, depth: depth + 1 });
+      } else if (entry.name.endsWith(".py")) {
+        py++;
+        scanned++;
+      } else if (/\.tsx?$/.test(entry.name)) {
+        ts++;
+        scanned++;
+      } else if (/\.jsx?$/.test(entry.name)) {
+        js++;
+        scanned++;
+      } else if (entry.name.endsWith(".java")) {
+        java++;
+        scanned++;
+      }
+    }
+  }
+
+  // Fallback markers when source files sit deeper or counts are tied
+  if (java === 0 && py === 0 && ts === 0 && js === 0) {
+    if (
+      fs.existsSync(path.join(dir, "pom.xml")) ||
+      fs.existsSync(path.join(dir, "build.gradle")) ||
+      fs.existsSync(path.join(dir, "build.gradle.kts"))
+    ) {
+      return "java";
+    }
+    if (
+      fs.existsSync(path.join(dir, "pyproject.toml")) ||
+      fs.existsSync(path.join(dir, "requirements.txt"))
+    ) {
+      return "python";
+    }
+    if (fs.existsSync(path.join(dir, "tsconfig.json"))) return "typescript";
+  }
 
   if (java >= py && java >= ts && java >= js && java > 0) return "java";
   if (py >= ts && py >= js && py > 0) return "python";
@@ -84,18 +137,39 @@ export async function importGitHubRepo(input: {
   fs.mkdirSync(REPOS_DIR, { recursive: true });
   const targetDir = path.join(REPOS_DIR, safeName);
 
+  const gitEnv = {
+    ...process.env,
+    GIT_TERMINAL_PROMPT: "0",
+    GCM_INTERACTIVE: "never",
+  };
+
   if (fs.existsSync(targetDir)) {
     try {
-      await execFileAsync("git", ["-C", targetDir, "pull", "--ff-only"], { timeout: 30000 });
+      await execFileAsync("git", ["-C", targetDir, "pull", "--ff-only"], {
+        timeout: 30000,
+        env: gitEnv,
+      });
     } catch {
       /* keep existing clone if pull fails */
     }
   } else {
-    await execFileAsync(
-      "git",
-      ["clone", "--depth", "50", cloneUrl, targetDir],
-      { timeout: 60000 }
-    );
+    try {
+      await execFileAsync(
+        "git",
+        ["clone", "--depth", "50", cloneUrl, targetDir],
+        { timeout: 60000, env: gitEnv }
+      );
+    } catch (err) {
+      try {
+        fs.rmSync(targetDir, { recursive: true, force: true });
+      } catch {
+        /* ignore cleanup errors */
+      }
+      const detail = err instanceof Error ? err.message : String(err);
+      throw new Error(
+        `Could not clone ${cloneUrl}. Verify that the repository exists and is public. (${detail.split("\n")[0]})`
+      );
+    }
   }
 
   const language = input.language ?? detectLanguageInDir(targetDir);

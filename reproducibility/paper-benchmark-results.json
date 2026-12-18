@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-17T07:11:02.350Z",
+  "generatedAt": "2026-12-17T11:03:07.988Z",
   "environment": {
     "nodeVersion": "v26.13.1",
     "platform": "win32 10.0.22621 (x64)",
@@ -10,7 +10,7 @@
   "sampleTarget": {
     "components": 70,
     "edges": 168,
-    "scanMs": 171.63,
+    "scanMs": 150.44,
     "diagnostics": [
       {
         "rule": "LAYER_VIOLATION",
@@ -58,7 +58,7 @@
         0.515,
         0.793
       ],
-      "avg_e2e_ms": 0.46,
+      "avg_e2e_ms": 0.54,
       "count": 24
     },
     "heldout": {
@@ -71,13 +71,13 @@
         0.681,
         0.924
       ],
-      "avg_e2e_ms": 0.42,
+      "avg_e2e_ms": 0.52,
       "count": 12
     },
     "confidenceToF1PearsonR": -0.191,
     "latencyMs": {
-      "meanSynthesisMs": 0.63,
-      "meanEndToEndMs": 0.92
+      "meanSynthesisMs": 0.59,
+      "meanEndToEndMs": 0.83
     }
   },
   "ablation7Way": [
@@ -89,7 +89,7 @@
       "avg_f1": 0.4,
       "seed_precision": 0.36,
       "avg_confidence": 0.65,
-      "avg_latency_ms": 0.19,
+      "avg_latency_ms": 0.16,
       "recall_ci95": [
         0.425,
         0.619
@@ -108,7 +108,7 @@
       "avg_f1": 0.33,
       "seed_precision": 0.29,
       "avg_confidence": 0.69,
-      "avg_latency_ms": 0.12,
+      "avg_latency_ms": 0.11,
       "recall_ci95": [
         0.339,
         0.493
@@ -127,7 +127,7 @@
       "avg_f1": 0.39,
       "seed_precision": 0.33,
       "avg_confidence": 0.65,
-      "avg_latency_ms": 0.14,
+      "avg_latency_ms": 0.09,
       "recall_ci95": [
         0.418,
         0.598
@@ -146,7 +146,7 @@
       "avg_f1": 0.24,
       "seed_precision": 0.35,
       "avg_confidence": 0.79,
-      "avg_latency_ms": 0.24,
+      "avg_latency_ms": 0.12,
       "recall_ci95": [
         0.794,
         0.94
@@ -165,7 +165,7 @@
       "avg_f1": 0.21,
       "seed_precision": 0.36,
       "avg_confidence": 0.81,
-      "avg_latency_ms": 0.2,
+      "avg_latency_ms": 0.12,
       "recall_ci95": [
         0.908,
         0.989
@@ -184,7 +184,7 @@
       "avg_f1": 0.19,
       "seed_precision": 0.29,
       "avg_confidence": 0.83,
-      "avg_latency_ms": 0.23,
+      "avg_latency_ms": 0.14,
       "recall_ci95": [
         0.885,
         0.967
@@ -203,7 +203,7 @@
       "avg_f1": 0.2,
       "seed_precision": 0.33,
       "avg_confidence": 0.8,
-      "avg_latency_ms": 0.21,
+      "avg_latency_ms": 0.12,
       "recall_ci95": [
         0.906,
         0.984
@@ -248,7 +248,7 @@
         "avg_f1": 0.23,
         "seed_precision": 0.38,
         "avg_confidence": 0.8,
-        "avg_latency_ms": 0.1,
+        "avg_latency_ms": 0.12,
         "recall_ci95": [
           0.913,
           0.994
@@ -268,7 +268,7 @@
         "avg_f1": 0.22,
         "seed_precision": 0.36,
         "avg_confidence": 0.8,
-        "avg_latency_ms": 0.11,
+        "avg_latency_ms": 0.13,
         "recall_ci95": [
           0.913,
           0.994
@@ -288,7 +288,7 @@
         "avg_f1": 0.21,
         "seed_precision": 0.34,
         "avg_confidence": 0.8,
-        "avg_latency_ms": 0.1,
+        "avg_latency_ms": 0.13,
         "recall_ci95": [
           0.883,
           0.992
@@ -308,7 +308,7 @@
         "avg_f1": 0.21,
         "seed_precision": 0.35,
         "avg_confidence": 0.8,
-        "avg_latency_ms": 0.1,
+        "avg_latency_ms": 0.12,
         "recall_ci95": [
           0.907,
           0.992
@@ -348,7 +348,7 @@
         "avg_f1": 0.2,
         "seed_precision": 0.32,
         "avg_confidence": 0.83,
-        "avg_latency_ms": 0.09,
+        "avg_latency_ms": 0.11,
         "recall_ci95": [
           0.875,
           0.98
@@ -369,7 +369,7 @@
         "avg_f1": 0.31,
         "seed_precision": 0.34,
         "avg_confidence": 0.8,
-        "avg_latency_ms": 0.1,
+        "avg_latency_ms": 0.11,
         "recall_ci95": [
           0.75,
           0.92
@@ -388,7 +388,7 @@
         "avg_f1": 0.21,
         "seed_precision": 0.34,
         "avg_confidence": 0.8,
-        "avg_latency_ms": 0.1,
+        "avg_latency_ms": 0.11,
         "recall_ci95": [
           0.883,
           0.992
@@ -407,7 +407,7 @@
         "avg_f1": 0.18,
         "seed_precision": 0.34,
         "avg_confidence": 0.8,
-        "avg_latency_ms": 0.12,
+        "avg_latency_ms": 0.13,
         "recall_ci95": [
           0.905,
           1
@@ -428,7 +428,7 @@
         "avg_f1": 0.23,
         "seed_precision": 0.45,
         "avg_confidence": 0.81,
-        "avg_latency_ms": 0.13,
+        "avg_latency_ms": 0.12,
         "recall_ci95": [
           0.825,
           0.975
@@ -447,7 +447,7 @@
         "avg_f1": 0.22,
         "seed_precision": 0.41,
         "avg_confidence": 0.81,
-        "avg_latency_ms": 0.11,
+        "avg_latency_ms": 0.09,
         "recall_ci95": [
           0.883,
           0.992
@@ -466,7 +466,7 @@
         "avg_f1": 0.21,
         "seed_precision": 0.34,
         "avg_confidence": 0.8,
-        "avg_latency_ms": 0.16,
+        "avg_latency_ms": 0.1,
         "recall_ci95": [
           0.883,
           0.992
@@ -485,7 +485,7 @@
         "avg_f1": 0.2,
         "seed_precision": 0.3,
         "avg_confidence": 0.79,
-        "avg_latency_ms": 0.16,
+        "avg_latency_ms": 0.11,
         "recall_ci95": [
           0.963,
           1
@@ -546,47 +546,47 @@
   },
   "digitalTwinSyncLatency": {
     "runsMs": [
-      113.25,
-      116.24,
-      131.89,
-      191.76,
-      116.96
+      111.97,
+      93.46,
+      87.25,
+      87.1,
+      74.02
     ],
-    "meanMs": 134.02,
-    "maxMs": 191.76
+    "meanMs": 90.76,
+    "maxMs": 111.97
   },
   "syntheticScalability": [
     {
       "nodes": 70,
       "edges": 85,
-      "indexMs": 1.97,
+      "indexMs": 1.34,
       "queryMs": 0.21,
-      "blastMs": 0.66,
-      "heapMb": 27.9
+      "blastMs": 0.61,
+      "heapMb": 28.5
     },
     {
       "nodes": 250,
       "edges": 310,
-      "indexMs": 6.91,
-      "queryMs": 0.49,
-      "blastMs": 0.4,
-      "heapMb": 24.5
+      "indexMs": 5.1,
+      "queryMs": 0.52,
+      "blastMs": 0.41,
+      "heapMb": 24.8
     },
     {
       "nodes": 1000,
       "edges": 1247,
-      "indexMs": 20.6,
-      "queryMs": 1.76,
-      "blastMs": 1.03,
-      "heapMb": 29.2
+      "indexMs": 22.13,
+      "queryMs": 1.83,
+      "blastMs": 1.04,
+      "heapMb": 29.5
     },
     {
       "nodes": 5000,
       "edges": 6247,
-      "indexMs": 139.26,
-      "queryMs": 4.48,
-      "blastMs": 5.05,
-      "heapMb": 51.6
+      "indexMs": 127.84,
+      "queryMs": 5.06,
+      "blastMs": 4.85,
+      "heapMb": 51.9
     }
   ]
 }

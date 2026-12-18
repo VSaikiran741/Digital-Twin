@@ -28,6 +28,7 @@ export interface ApiCall {
   method: string;
   url: string;
   function?: string;
+  line?: number;
   payloadKeys?: string[];
 }
 

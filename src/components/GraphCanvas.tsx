@@ -108,6 +108,16 @@ function CanvasInner({
   const [flashNodes, setFlashNodes] = useState<Set<string>>(new Set());
   const rf = useReactFlow();
   const flashTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const viewLayoutRef = useRef<{
+    displayNodes: GraphNode[];
+    positions: Map<string, { x: number; y: number }>;
+  }>({ displayNodes: [], positions: new Map() });
+
+  useEffect(() => {
+    return () => {
+      if (flashTimer.current) clearTimeout(flashTimer.current);
+    };
+  }, []);
 
   const repoNames = useMemo(
     () => Array.from(new Set(nodes.map((n) => n.data.repo).filter(Boolean))).sort(),
@@ -313,23 +323,34 @@ function CanvasInner({
   );
 
   useEffect(() => {
+    viewLayoutRef.current = {
+      displayNodes: viewLayout.displayNodes,
+      positions: viewLayout.positions,
+    };
+  }, [viewLayout]);
+
+  useEffect(() => {
     if (!focusRequest) return;
+    const { displayNodes, positions } = viewLayoutRef.current;
     const target =
-      rfNodes.find(
+      displayNodes.find(
         (n) =>
           n.data.file === focusRequest.file &&
           focusRequest.line >= n.data.startLine &&
           focusRequest.line <= n.data.endLine
-      ) ?? rfNodes.find((n) => n.data.file === focusRequest.file);
+      ) ?? displayNodes.find((n) => n.data.file === focusRequest.file);
     if (!target) return;
-    rf.setCenter(target.position.x + 90, target.position.y + 40, {
-      zoom: 1.2,
-      duration: 400,
-    });
+    const pos = positions.get(target.id);
+    if (pos) {
+      rf.setCenter(pos.x + 90, pos.y + 40, {
+        zoom: 1.2,
+        duration: 400,
+      });
+    }
     setFlashNodes(new Set([target.id]));
     if (flashTimer.current) clearTimeout(flashTimer.current);
     flashTimer.current = setTimeout(() => setFlashNodes(new Set()), 2000);
-  }, [focusRequest, rf, rfNodes]);
+  }, [focusRequest, rf]);
 
   useEffect(() => {
     if (highlightNodes.length === 0) return;

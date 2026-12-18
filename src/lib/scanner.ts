@@ -161,6 +161,17 @@ function findEnclosingFunction(text: string, index: number): string {
 function extractObjectLiteralKeys(node: ts.Node): string[] {
   const keys: string[] = [];
   if (ts.isObjectLiteralExpression(node)) {
+    // Unwrap single envelope objects like { user: { username, email, password } }
+    if (node.properties.length === 1) {
+      const only = node.properties[0];
+      if (ts.isPropertyAssignment(only) && ts.isObjectLiteralExpression(only.initializer)) {
+        return extractObjectLiteralKeys(only.initializer);
+      }
+      // Bare variable wrapper e.g. { user } / { article } carries no inline DTO fields
+      if (ts.isShorthandPropertyAssignment(only)) {
+        return [];
+      }
+    }
     for (const prop of node.properties) {
       if (ts.isPropertyAssignment(prop) || ts.isShorthandPropertyAssignment(prop)) {
         const keyName = prop.name.getText();
@@ -212,6 +223,7 @@ export function scanJsText(repo: string, relPath: string, text: string): Compone
   const nestInjects = new Set<string>();
   const nestEndpoints: Endpoint[] = [];
   const securityAnnotations: string[] = [];
+  const astApiCalls: ApiCall[] = [];
   let nestRole: Component["type"] | null = null;
   let nestClassName = "";
   let nestStartLine = 1;
@@ -326,7 +338,28 @@ export function scanJsText(repo: string, relPath: string, text: string): Compone
     // Object literal payload keys inside HTTP calls / form submit handlers
     if (ts.isCallExpression(node)) {
       const exprText = node.expression.getText(sourceFile);
-      if (/\.(post|put|patch)\b/.test(exprText) && node.arguments.length >= 2) {
+      const httpMatch = /(?:requests|client|axios|superagent)\.(get|post|put|delete|del|patch)$/.exec(exprText);
+      const callLine = sourceFile.getLineAndCharacterOfPosition(node.getStart(sourceFile)).line + 1;
+      if (httpMatch && node.arguments.length >= 1) {
+        const keys = node.arguments.length >= 2 ? extractObjectLiteralKeys(node.arguments[1]) : [];
+        keys.forEach((k) => payloadKeys.add(k));
+        const arg0 = node.arguments[0];
+        let url = "";
+        if (ts.isStringLiteral(arg0) || ts.isNoSubstitutionTemplateLiteral(arg0)) {
+          url = arg0.text;
+        } else if (ts.isTemplateExpression(arg0)) {
+          url = sourceFile.text.slice(arg0.getStart(sourceFile) + 1, arg0.getEnd() - 1);
+        }
+        if (url) {
+          astApiCalls.push({
+            method: HTTP_FN_MAP[httpMatch[1].toLowerCase()],
+            url,
+            function: findEnclosingFunction(text, node.getStart(sourceFile)),
+            line: callLine,
+            payloadKeys: keys.length > 0 ? keys : undefined,
+          });
+        }
+      } else if (/\.(post|put|patch)\b/.test(exprText) && node.arguments.length >= 2) {
         extractObjectLiteralKeys(node.arguments[1]).forEach((k) => payloadKeys.add(k));
       }
     }
@@ -350,15 +383,24 @@ export function scanJsText(repo: string, relPath: string, text: string): Compone
   }
 
   /* API calls */
-  const apiCalls: ApiCall[] = [];
+  const apiCalls: ApiCall[] = [...astApiCalls];
+  const seenCallKeys = new Set(astApiCalls.map((c) => `${c.method}|${c.url}|${c.line ?? 0}`));
   const callRe = /(?:requests|client|axios|superagent)\.(get|post|put|delete|del|patch)\(\s*([`'"])([^`'"]+)\2/g;
   let m: RegExpExecArray | null;
   while ((m = callRe.exec(text))) {
-    apiCalls.push({
-      method: HTTP_FN_MAP[m[1].toLowerCase()],
-      url: m[3],
-      function: findEnclosingFunction(text, m.index),
-    });
+    const method = HTTP_FN_MAP[m[1].toLowerCase()];
+    const url = m[3];
+    const line = lineOf(text, m.index);
+    const key = `${method}|${url}|${line}`;
+    if (!seenCallKeys.has(key)) {
+      seenCallKeys.add(key);
+      apiCalls.push({
+        method,
+        url,
+        function: findEnclosingFunction(text, m.index),
+        line,
+      });
+    }
   }
   const fetchRe = /fetch\(\s*([`'"])([^`'"]+)\1[^)]{0,220}?\)/g;
   while ((m = fetchRe.exec(text))) {
@@ -367,6 +409,7 @@ export function scanJsText(repo: string, relPath: string, text: string): Compone
       method: (methodMatch ? methodMatch[1] : "GET").toUpperCase(),
       url: m[2],
       function: findEnclosingFunction(text, m.index),
+      line: lineOf(text, m.index),
     });
   }
 
